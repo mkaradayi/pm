@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
@@ -8,6 +9,7 @@ from app.auth import current_user
 from app.models import BoardData, Card, Column
 
 router = APIRouter(prefix="/api")
+logger = logging.getLogger("uvicorn.error")
 
 User = Annotated[str, Depends(current_user)]
 
@@ -89,6 +91,7 @@ def chat(request: ChatRequest, username: User) -> ChatResponse:
         return ChatResponse(reply=result.reply, board=None)
     board = from_ai_board(result.board, current)
     if board is None:
+        logger.warning("Rejected AI board: %s", result.board.model_dump_json())
         return ChatResponse(reply=result.reply + REJECTED_NOTE, board=None)
     db.save_board(username, board)
     return ChatResponse(reply=result.reply, board=board)

@@ -11,6 +11,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { ChatSidebar } from "@/components/ChatSidebar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { getBoard, saveBoard } from "@/lib/api";
@@ -193,6 +194,9 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
           </DragOverlay>
         </DndContext>
       </main>
+
+      {/* The backend already saved boards changed by the AI */}
+      <ChatSidebar onBoardChange={setBoard} />
     </div>
   );
 };

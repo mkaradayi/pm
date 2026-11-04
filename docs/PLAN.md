@@ -139,14 +139,19 @@ Implementation notes:
 
 ## Part 10: AI chat sidebar
 
-- [ ] `ChatSidebar` component: a collapsible panel on the right with a message list, input and send button (purple), and a loading indicator while waiting; uses the project color scheme
-- [ ] History kept in React state and sent with each request
-- [ ] When the response includes `board`, update the board state so the UI refreshes immediately (board state may need to move up from `KanbanBoard` so the sidebar can set it)
-- [ ] Show an error message if the request fails
-- [ ] Unit tests: sending a message shows the user message and the reply; a returned board updates the rendered board; the error state shows (fetch mocked)
-- [ ] E2E tests: open the sidebar, send a message, see a reply (live key required; otherwise skipped)
+- [x] `ChatSidebar` component: a collapsible panel on the right with a message list, input and send button (purple), and a loading indicator while waiting; uses the project color scheme
+- [x] History kept in React state and sent with each request
+- [x] When the response includes `board`, update the board state so the UI refreshes immediately (the sidebar is rendered inside `KanbanBoard`, which passes `setBoard`)
+- [x] Show an error message if the request fails
+- [x] Unit tests: sending a message shows the user message and the reply; a returned board updates the rendered board; the error state shows (fetch mocked)
+- [x] E2E tests: open the sidebar, send a message, see a reply (live key required; otherwise skipped)
 
 Success criteria: the user can chat with the AI in the sidebar, and board changes made by the AI appear without a reload.
+
+Implementation notes:
+- `sendChat` waits for pending board saves so the AI sees the latest board. Edits made while waiting for the AI are replaced by the AI's board.
+- The backend logs rejected AI boards (`Rejected AI board: ...` in `docker logs pm`).
+- Live reliability: the e2e chat test failed 3 times in one ~10 minute window because the backend rejected the AI's board; it then passed in about 50 further live calls (direct, through the container API and through e2e). The cause was not captured; the new log line will show it next time.
 
 ## Open items
 

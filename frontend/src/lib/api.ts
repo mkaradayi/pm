@@ -40,3 +40,20 @@ export const login = async (username: string, password: string) => {
 export const logout = async () => {
   await postJson("/api/logout");
 };
+
+export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+export type ChatResponse = { reply: string; board: BoardData | null };
+
+export const sendChat = async (
+  message: string,
+  history: ChatMessage[]
+): Promise<ChatResponse> => {
+  // Let pending saves land first so the AI sees the latest board
+  await lastSave.catch(() => undefined);
+  const response = await postJson("/api/chat", { message, history });
+  if (!response.ok) {
+    throw new Error(`Chat failed with status ${response.status}`);
+  }
+  return response.json();
+};
