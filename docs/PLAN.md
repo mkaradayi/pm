@@ -68,12 +68,12 @@ Success criteria: the board is only visible after signing in with `user` / `pass
 
 ## Part 5: Database modeling
 
-- [ ] Write `docs/DATABASE.md`:
+- [x] Write `docs/DATABASE.md`:
   - `users(id INTEGER PK, username TEXT UNIQUE NOT NULL)`
   - `boards(id INTEGER PK, user_id INTEGER UNIQUE REFERENCES users(id), data TEXT NOT NULL)` where `data` is `BoardData` JSON
   - Example board JSON
   - Lifecycle: DB and tables are created on startup if missing; `user` is seeded; a user's board is created from the default seed board on first read
-- [ ] User reviews and signs off
+- [x] User reviews and signs off
 
 Success criteria: the user approves `docs/DATABASE.md`.
 
