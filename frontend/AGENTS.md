@@ -1,6 +1,6 @@
 # Frontend
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Currently a frontend-only demo: board state lives in React state and is lost on refresh.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Built as a static export (`output: "export"` in `next.config.ts`, output in `out/`) and served by the FastAPI backend inside Docker. Board state currently lives in React state and is lost on refresh.
 
 ## Structure
 
@@ -12,9 +12,9 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Currently a front
   - `initialData` - seed board with 5 columns and 8 cards
   - `moveCard(columns, activeId, overId)` - reorder within a column or move across columns (drop on card or on column)
   - `createId(prefix)` - random id generator
-- `src/components/KanbanBoard.tsx` - owns board state; handles drag (dnd-kit `DndContext`, `PointerSensor` with 6px activation distance, `DragOverlay`), column rename, add card, delete card.
+- `src/components/KanbanBoard.tsx` - owns board state; handles drag (dnd-kit `DndContext`, `PointerSensor` with 6px activation distance, `DragOverlay`), column rename, add, edit and delete card.
 - `src/components/KanbanColumn.tsx` - droppable column; title is an always-editable input (`aria-label="Column title"`); renders sortable cards and `NewCardForm`.
-- `src/components/KanbanCard.tsx` - sortable card with a "Remove" button. No editing of existing cards yet.
+- `src/components/KanbanCard.tsx` - sortable card with "Edit" (inline title/details form with Save/Cancel; dragging is disabled while editing) and "Remove" buttons.
 - `src/components/KanbanCardPreview.tsx` - card rendered in the drag overlay.
 - `src/components/NewCardForm.tsx` - toggleable form to add a card (title required, details optional).
 
@@ -24,10 +24,9 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Currently a front
 
 ## Tests
 
-- Unit (Vitest + Testing Library, jsdom): `src/lib/kanban.test.ts` (moveCard), `src/components/KanbanBoard.test.tsx` (render, rename, add/remove). Run `npm run test:unit`.
-- E2E (Playwright, Chromium): `tests/kanban.spec.ts` (load, add card, drag between columns). `playwright.config.ts` starts `npm run dev` on 127.0.0.1:3000. Run `npm run test:e2e`.
+- Unit (Vitest + Testing Library, jsdom): `src/lib/kanban.test.ts` (moveCard), `src/components/KanbanBoard.test.tsx` (render, rename, add/remove, edit/cancel). Run `npm run test:unit`.
+- E2E (Playwright, Chromium): `tests/kanban.spec.ts` (load, rename, add, edit, delete, drag between columns). Runs against the Docker container at http://localhost:8000, so start it first with `scripts/start.*`. Run `npm run test:e2e`.
 
 ## Notes
 
-- `next.config.ts` is empty; static export is not yet configured.
 - `next/font/google` downloads fonts at build time (requires network during build).

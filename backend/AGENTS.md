@@ -6,7 +6,7 @@ Python FastAPI app managed with uv. Serves the API under `/api` and the static f
 
 - `pyproject.toml` / `uv.lock` - dependencies (dev group: pytest, httpx)
 - `app/main.py` - FastAPI app; `GET /api/health`; mounts `static/` at `/` (mounted last so API routes take precedence)
-- `static/` - static site served at `/` (placeholder hello world page for now)
+- `static/` - static site served at `/`; filled with the frontend export (`frontend/out`) in the Docker image, absent locally (gitignored)
 - `tests/` - pytest tests using FastAPI `TestClient`
 
 ## Commands (run from backend/)

@@ -9,9 +9,3 @@ def test_health():
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
-
-
-def test_serves_index():
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Hello world" in response.text

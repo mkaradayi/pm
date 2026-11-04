@@ -43,13 +43,13 @@ Success criteria: one command starts the container on each OS, the static page a
 
 ## Part 3: Add in Frontend
 
-- [ ] `next.config.ts`: `output: "export"`
-- [ ] Dockerfile: add a Node stage that runs `npm ci && npm run build` and copies `frontend/out` into the Python image as the static directory
-- [ ] Remove the Part 2 placeholder page
-- [ ] Add inline card editing: an "Edit" button on `KanbanCard` swaps it to a title input and details textarea with Save and Cancel; `KanbanBoard` gets a `handleEditCard`
-- [ ] Point Playwright `baseURL` at http://localhost:8000 and drop the dev `webServer` (tests run against the container)
-- [ ] Unit tests: edit card (save and cancel), moveCard edge cases (same position, unknown ids)
-- [ ] E2E tests: board loads at `/`, rename column, add, edit and delete card, drag between columns
+- [x] `next.config.ts`: `output: "export"`
+- [x] Dockerfile: add a Node stage that runs `npm ci && npm run build` and copies `frontend/out` into the Python image as the static directory
+- [x] Remove the Part 2 placeholder page
+- [x] Add inline card editing: an "Edit" button on `KanbanCard` swaps it to a title input and details textarea with Save and Cancel; `KanbanBoard` gets a `handleEditCard`
+- [x] Point Playwright `baseURL` at http://localhost:8000 and drop the dev `webServer` (tests run against the container)
+- [x] Unit tests: edit card (save and cancel), moveCard edge cases (same position, unknown ids)
+- [x] E2E tests: board loads at `/`, rename column, add, edit and delete card, drag between columns
 
 Tests: `npm run test:unit` and `npm run test:e2e` (against the container) pass.
 
