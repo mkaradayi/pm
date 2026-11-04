@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import clsx from "clsx";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { sendChat, type ChatMessage } from "@/lib/api";
 import type { BoardData } from "@/lib/kanban";
 
@@ -86,17 +88,21 @@ export const ChatSidebar = ({ onBoardChange }: ChatSidebarProps) => {
           </p>
         )}
         {messages.map((message, index) => (
-          <p
+          <div
             key={index}
             className={clsx(
-              "max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6",
+              "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6",
               message.role === "user"
-                ? "self-end bg-[var(--primary-blue)] text-white"
-                : "self-start bg-[var(--surface)] text-[var(--navy-dark)]"
+                ? "self-end whitespace-pre-wrap bg-[var(--primary-blue)] text-white"
+                : "chat-markdown self-start bg-[var(--surface)] text-[var(--navy-dark)]"
             )}
           >
-            {message.content}
-          </p>
+            {message.role === "user" ? (
+              message.content
+            ) : (
+              <Markdown remarkPlugins={[remarkGfm]}>{message.content}</Markdown>
+            )}
+          </div>
         ))}
         {isLoading && (
           <p className="self-start text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">

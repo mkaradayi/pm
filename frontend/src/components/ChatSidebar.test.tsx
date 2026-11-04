@@ -52,6 +52,21 @@ describe("ChatSidebar", () => {
     ]);
   });
 
+  it("renders markdown in AI replies", async () => {
+    await renderBoard({
+      chatResponse: { reply: "**Done**\n\n- first\n- second", board: null },
+    });
+    await userEvent.click(screen.getByRole("button", { name: /ai assistant/i }));
+    await send("Hi");
+
+    const chat = screen.getByRole("complementary", { name: /ai chat/i });
+    expect((await within(chat).findByText("Done")).tagName).toBe("STRONG");
+    expect(within(chat).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "first",
+      "second",
+    ]);
+  });
+
   it("updates the board when the reply includes one", async () => {
     const board = structuredClone(sampleBoard);
     board.cards["card-1"].title = "Changed by AI";
