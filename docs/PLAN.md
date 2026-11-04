@@ -89,11 +89,11 @@ Success criteria: `uv run pytest` passes and data persists across container rest
 
 ## Part 7: Frontend + Backend
 
-- [ ] `frontend/src/lib/api.ts`: `getBoard()`, `saveBoard(board)`
-- [ ] `KanbanBoard` loads the board from the API on mount (shows a loading state) and saves after every change (rename, add, edit, delete, move)
-- [ ] Remove `initialData` from the frontend (the seed board now lives in the backend)
-- [ ] Unit tests: board renders the fetched data; each action calls `saveBoard` with the expected board (fetch mocked)
-- [ ] E2E tests: each action survives a page reload; logging out and back in shows the same board
+- [x] `frontend/src/lib/api.ts`: `getBoard()`, `saveBoard(board)`
+- [x] `KanbanBoard` loads the board from the API on mount (shows a loading state) and saves after every change (rename, add, edit, delete, move)
+- [x] Remove `initialData` from the frontend (the seed board now lives in the backend)
+- [x] Unit tests: board renders the fetched data; each action calls `saveBoard` with the expected board (fetch mocked)
+- [x] E2E tests: each action survives a page reload; logging out and back in shows the same board
 
 Success criteria: the board is fully persistent, and all unit and e2e tests pass.
 
