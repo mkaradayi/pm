@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.120",
+    "openai>=3.45.0",
     "uvicorn[standard]>=0.38",
 ]
 
@@ -11,4 +12,5 @@ dependencies = [
 dev = [
     "httpx>=0.28",
     "pytest>=8.4",
+    "python-dotenv>=1.2.4",
 ]
