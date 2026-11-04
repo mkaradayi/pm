@@ -79,11 +79,11 @@ Success criteria: the user approves `docs/DATABASE.md`.
 
 ## Part 6: Backend
 
-- [ ] `backend/app/db.py`: sqlite3 connection, `init_db()` (create tables, seed `user`), `get_board(user_id)`, `save_board(user_id, board)`
-- [ ] Pydantic models `Card`, `Column`, `BoardData` mirroring the frontend types
-- [ ] Routes: `GET /api/board` returns the user's board (creating the default one if missing); `PUT /api/board` validates and saves the full board
-- [ ] DB path configurable through an env var so tests use a temp file
-- [ ] Backend tests: DB file is created when missing; default board is returned on first read; PUT then GET round-trips; invalid payload returns 422; routes return 401 without a session; boards of different users are isolated
+- [x] `backend/app/db.py`: sqlite3 connection, `init_db()` (create tables, seed `user`), `get_board(user_id)`, `save_board(user_id, board)`
+- [x] Pydantic models `Card`, `Column`, `BoardData` mirroring the frontend types
+- [x] Routes: `GET /api/board` returns the user's board (creating the default one if missing); `PUT /api/board` validates and saves the full board
+- [x] DB path configurable through an env var so tests use a temp file
+- [x] Backend tests: DB file is created when missing; default board is returned on first read; PUT then GET round-trips; invalid payload returns 422; routes return 401 without a session; boards of different users are isolated
 
 Success criteria: `uv run pytest` passes and data persists across container restarts (named volume).
 

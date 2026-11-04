@@ -177,3 +177,6 @@ cython_debug/
 
 # Frontend build copied into the image
 backend/static/
+
+# Local SQLite database
+backend/data/
