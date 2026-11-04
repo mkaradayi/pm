@@ -121,15 +121,21 @@ Success criteria: the live test passes inside the container and Structured Outpu
 
 ## Part 9: AI with the board
 
-- [ ] `POST /api/chat` with request `{message, history: [{role, content}]}`; requires a session
-- [ ] Backend builds the prompt: a system prompt explaining the board JSON and the rules (keep column ids fixed, card ids unique), the current board JSON, the history and the new message
-- [ ] Response schema (Structured Outputs, strict, `provider.require_parameters: true`): `{reply: string, board: BoardData | null}`
-- [ ] If `board` is returned, validate it against the Pydantic model, check that the column ids are unchanged and every card id referenced by a column exists, then save it
-- [ ] Return `{reply, board}` to the client (`board` is the saved board, or null)
-- [ ] Unit tests (AI mocked): reply only leaves the board untouched; reply with board saves it; an invalid board from the AI is not saved and the reply is still returned; history is passed through; 401 without a session
-- [ ] Live test (skipped without a key): "Add a card called Test to Backlog" results in the board containing that card
+- [x] `POST /api/chat` with request `{message, history: [{role, content}]}`; requires a session
+- [x] Backend builds the prompt: a system prompt explaining the board JSON and the rules (keep column ids fixed, card ids unique), the current board JSON, the history and the new message
+- [x] Response schema (Structured Outputs, strict, `provider.require_parameters: true`): `{reply: string, board: BoardData | null}`, except the AI's board has `cards` as a list (strict schema does not allow dict keys); the backend converts it back
+- [x] If `board` is returned, validate it against the Pydantic model, check that the column ids are unchanged and every card id referenced by a column exists, then save it; if invalid, append "(The board change could not be applied.)" to the reply
+- [x] Return `{reply, board}` to the client (`board` is the saved board, or null)
+- [x] Unit tests (AI mocked): reply only leaves the board untouched; reply with board saves it; an invalid board from the AI is not saved and the reply is still returned; history is passed through; 401 without a session
+- [x] Live test (skipped without a key): "Add a card called Test to Backlog" results in the board containing that card
 
 Success criteria: the AI can create, edit and move one or more cards through chat, and all tests pass.
+
+Implementation notes:
+- Route in `backend/app/chat.py`; `ai.ask_structured` uses the SDK's `chat.completions.parse` with a Pydantic model to build the strict schema.
+- The AI may also delete cards and rename columns; column ids and order stay fixed. History roles are limited to `user` and `assistant`.
+- Verified in Docker: a multi-change chat request (add a card and move a card) was applied and persisted.
+- Live reliability: 1 failure in about 30 live runs. Its output was not captured and it did not reproduce; the live test now prints the API response on failure.
 
 ## Part 10: AI chat sidebar
 
