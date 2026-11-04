@@ -57,12 +57,12 @@ Success criteria: the demo Kanban board, including card editing, is served by Fa
 
 ## Part 4: Fake user sign in
 
-- [ ] Backend: `POST /api/login` (`{username, password}`; 401 on bad credentials, sets cookie on success), `POST /api/logout` (clears session), `GET /api/me` (401 if no valid session, else `{username}`)
-- [ ] Frontend: `LoginForm` component; `page.tsx` calls `/api/me` on load and shows either the login form or the board; a "Log out" button in the board header
-- [ ] Show an error message on failed login
-- [ ] Backend tests: login success and failure, me with and without cookie, logout invalidates the session
-- [ ] Unit tests: login form submits, shows an error on 401, logout returns to login (fetch mocked)
-- [ ] E2E tests: `/` shows login; wrong password shows an error; correct login shows the board; logout returns to login; reload keeps you logged in
+- [x] Backend: `POST /api/login` (`{username, password}`; 401 on bad credentials, sets cookie on success), `POST /api/logout` (clears session), `GET /api/me` (401 if no valid session, else `{username}`)
+- [x] Frontend: `LoginForm` component; `page.tsx` calls `/api/me` on load and shows either the login form or the board; a "Log out" button in the board header
+- [x] Show an error message on failed login
+- [x] Backend tests: login success and failure, me with and without cookie, logout invalidates the session
+- [x] Unit tests: login form submits, shows an error on 401, logout returns to login (fetch mocked)
+- [x] E2E tests: `/` shows login; wrong password shows an error; correct login shows the board; logout returns to login; reload keeps you logged in
 
 Success criteria: the board is only visible after signing in with `user` / `password`, and logging out works.
 
