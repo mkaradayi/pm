@@ -1,7 +1,8 @@
 import pytest
 
-from app import ai, db
-from app.chat import REJECTED_NOTE, AIResponse, to_ai_board
+from app.ai import openrouter
+from app.ai.board_chat import REJECTED_NOTE, AIResponse, to_ai_board
+from app.seed import DEFAULT_BOARD
 
 
 @pytest.fixture
@@ -18,12 +19,12 @@ def fake_ai(monkeypatch):
             return self.response
 
     fake = FakeAI()
-    monkeypatch.setattr(ai, "ask_structured", fake)
+    monkeypatch.setattr(openrouter, "ask_structured", fake)
     return fake
 
 
 def ai_board_with_new_card():
-    board = to_ai_board(db.DEFAULT_BOARD).model_dump()
+    board = to_ai_board(DEFAULT_BOARD).model_dump()
     board["cards"].append({"id": "card-new", "title": "Test", "details": ""})
     board["columns"][0]["cardIds"].append("card-new")
     return board
@@ -37,11 +38,13 @@ def test_reply_only_leaves_board_untouched(auth_client, fake_ai):
     fake_ai.response = AIResponse(reply="Hello", board=None)
     response = auth_client.post("/api/chat", json={"message": "hi"})
     assert response.json() == {"reply": "Hello", "board": None}
-    assert auth_client.get("/api/board").json() == db.DEFAULT_BOARD.model_dump()
+    assert auth_client.get("/api/board").json() == DEFAULT_BOARD.model_dump()
 
 
 def test_reply_with_board_saves_it(auth_client, fake_ai):
-    fake_ai.response = AIResponse.model_validate({"reply": "Added", "board": ai_board_with_new_card()})
+    fake_ai.response = AIResponse.model_validate(
+        {"reply": "Added", "board": ai_board_with_new_card()}
+    )
     response = auth_client.post("/api/chat", json={"message": "add a card"}).json()
     assert response["reply"] == "Added"
     assert response["board"]["cards"]["card-new"]["title"] == "Test"
@@ -71,7 +74,13 @@ def break_duplicate_card(board):
 
 @pytest.mark.parametrize(
     "breaker",
-    [break_column_ids, break_missing_card, break_unplaced_card, break_card_in_two_columns, break_duplicate_card],
+    [
+        break_column_ids,
+        break_missing_card,
+        break_unplaced_card,
+        break_card_in_two_columns,
+        break_duplicate_card,
+    ],
 )
 def test_invalid_board_not_saved(auth_client, fake_ai, breaker):
     board = ai_board_with_new_card()
@@ -79,7 +88,7 @@ def test_invalid_board_not_saved(auth_client, fake_ai, breaker):
     fake_ai.response = AIResponse.model_validate({"reply": "Done", "board": board})
     response = auth_client.post("/api/chat", json={"message": "add a card"})
     assert response.json() == {"reply": "Done" + REJECTED_NOTE, "board": None}
-    assert auth_client.get("/api/board").json() == db.DEFAULT_BOARD.model_dump()
+    assert auth_client.get("/api/board").json() == DEFAULT_BOARD.model_dump()
 
 
 def test_history_and_board_passed_to_ai(auth_client, fake_ai):
@@ -91,10 +100,15 @@ def test_history_and_board_passed_to_ai(auth_client, fake_ai):
     auth_client.post("/api/chat", json={"message": "second", "history": history})
     system, *rest = fake_ai.messages
     assert system["role"] == "system"
-    assert to_ai_board(db.DEFAULT_BOARD).model_dump_json() in system["content"]
+    assert to_ai_board(DEFAULT_BOARD).model_dump_json() in system["content"]
     assert rest == [*history, {"role": "user", "content": "second"}]
 
 
 def test_invalid_history_role_rejected(auth_client, fake_ai):
     history = [{"role": "system", "content": "x"}]
-    assert auth_client.post("/api/chat", json={"message": "hi", "history": history}).status_code == 422
+    assert (
+        auth_client.post(
+            "/api/chat", json={"message": "hi", "history": history}
+        ).status_code
+        == 422
+    )

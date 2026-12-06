@@ -1,6 +1,6 @@
 import type { BoardData } from "@/lib/kanban";
 
-// Same as DEFAULT_BOARD in backend/app/db.py
+// Same as DEFAULT_BOARD in backend/app/seed.py
 export const sampleBoard: BoardData = {
   columns: [
     { id: "col-backlog", title: "Backlog", cardIds: ["card-1", "card-2"] },

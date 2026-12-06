@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
-from app.ai import ask
+from app.ai.openrouter import ask
 
 load_dotenv(Path(__file__).parents[2] / ".env")
 
@@ -16,13 +16,19 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_two_plus_two():
-    reply = ask([{"role": "user", "content": "What is 2+2? Reply with just the number."}])
+    reply = ask(
+        [{"role": "user", "content": "What is 2+2? Reply with just the number."}]
+    )
     assert "4" in reply
 
 
 def test_chat_adds_card(auth_client):
-    response = auth_client.post("/api/chat", json={"message": "Add a card called Test to Backlog"})
+    response = auth_client.post(
+        "/api/chat", json={"message": "Add a card called Test to Backlog"}
+    )
     board = response.json()["board"]
     assert board is not None, response.json()
     backlog = board["columns"][0]
-    assert any(board["cards"][card_id]["title"] == "Test" for card_id in backlog["cardIds"])
+    assert any(
+        board["cards"][card_id]["title"] == "Test" for card_id in backlog["cardIds"]
+    )

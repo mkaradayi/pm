@@ -8,7 +8,7 @@ Each part ends with its tests passing and the success criteria met. Check off su
 - App served at http://localhost:8000.
 - Auth: hardcoded `user` / `password`. `POST /api/login` sets an httpOnly `session` cookie (random token kept in an in-memory dict on the backend; restarting the server logs users out). All `/api/board` and `/api/chat` routes require the cookie.
 - Database: SQLite, path from `PM_DB_PATH` (default `data/pm.db`, i.e. `/app/data/pm.db` in the container), persisted with the `pm-data` Docker named volume. Tables `users` and `boards`; the board is stored as a JSON blob in the `BoardData` shape from `frontend/src/lib/kanban.ts`. Created automatically if missing. See `docs/DATABASE.md`.
-- The default seed board lives in the backend (`DEFAULT_BOARD` in `backend/app/db.py`); the frontend keeps an identical copy only as a test fixture (`frontend/src/test/board.ts`).
+- The default seed board lives in the backend (`DEFAULT_BOARD` in `backend/app/seed.py`); the frontend keeps an identical copy only as a test fixture (`frontend/src/test/board.ts`).
 - Board API replaces the whole board on save (`PUT /api/board`). No per-card endpoints. The frontend saves after every change and queues saves so they reach the server in order (last change wins).
 - AI: OpenRouter through the `openai` Python SDK (3.x, Chat Completions, `base_url=https://openrouter.ai/api/v1`), model `openai/gpt-oss-120b`, Structured Outputs via strict JSON schema with `provider.require_parameters: true` so only providers that honor `response_format` are used. Chat history is kept client-side only and sent with each request.
 - Backend tests: pytest with FastAPI `TestClient`, using a temporary SQLite file per test (`tests/conftest.py`). AI calls are mocked in unit tests; live OpenRouter tests load the key from the project `.env` and are skipped when `OPENROUTER_API_KEY` is not set.
@@ -152,6 +152,16 @@ Implementation notes:
 - `sendChat` waits for pending board saves so the AI sees the latest board. Edits made while waiting for the AI are replaced by the AI's board.
 - The backend logs rejected AI boards (`Rejected AI board: ...` in `docker logs pm`).
 - Live reliability: the e2e chat test failed 3 times in one ~10 minute window because the backend rejected the AI's board; it then passed in about 50 further live calls (direct, through the container API and through e2e). The cause was not captured; the new log line will show it next time.
+
+## Backend refactor (after Part 10)
+
+- [x] Split route handlers from logic: `app/routes/` package (health, auth, board, chat) combined under `/api` by `api_router`; `main.py` only wires the app
+- [x] `app/auth.py` keeps credentials, sessions and the `CurrentUser` dependency (no routes)
+- [x] AI code in the `app/ai/` package: `openrouter.py` (was `app/ai.py`) and `board_chat.py` (prompt, AI board conversion and checks, `respond()`; was the logic half of `app/chat.py`)
+- [x] `DEFAULT_BOARD` moved from `db.py` to `app/seed.py`
+- [x] Backend tests use the shared `client` fixture; `ruff format` applied
+
+Success criteria: no behavior change. The OpenAPI schema is identical before and after, and all backend, unit and e2e tests pass. Paths in Parts 2 to 10 above refer to the layout before this refactor.
 
 ## Open items
 
