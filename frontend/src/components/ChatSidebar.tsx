@@ -4,13 +4,15 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { sendChat, type ChatMessage } from "@/lib/api";
 import type { BoardData } from "@/lib/kanban";
+import { CloseIcon, SendIcon, SparklesIcon } from "@/components/icons";
 
 type ChatSidebarProps = {
+  isOpen: boolean;
+  onClose: () => void;
   onBoardChange: (board: BoardData) => void;
 };
 
-export const ChatSidebar = ({ onBoardChange }: ChatSidebarProps) => {
-  const [isOpen, setIsOpen] = useState(false);
+export const ChatSidebar = ({ isOpen, onClose, onBoardChange }: ChatSidebarProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -47,41 +49,38 @@ export const ChatSidebar = ({ onBoardChange }: ChatSidebarProps) => {
   };
 
   if (!isOpen) {
-    return (
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 rounded-full bg-[var(--primary-blue)] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-white shadow-[var(--shadow)] transition hover:brightness-110"
-      >
-        AI Assistant
-      </button>
-    );
+    return null;
   }
 
   return (
     <aside
       aria-label="AI chat"
-      className="fixed right-0 top-0 z-40 flex h-screen w-full max-w-sm flex-col border-l border-[var(--stroke)] bg-white shadow-[var(--shadow)]"
+      className="fixed inset-0 z-40 flex flex-col bg-white shadow-[var(--shadow)] sm:left-auto sm:w-96 sm:border-l sm:border-[var(--stroke)] lg:static lg:shrink-0 lg:shadow-none"
     >
-      <div className="flex items-start justify-between border-b-2 border-[var(--accent-yellow)] p-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">
-            Chat
-          </p>
-          <h2 className="mt-2 font-display text-2xl font-semibold text-[var(--navy-dark)]">
-            AI Assistant
-          </h2>
+      <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--accent-yellow)] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--primary-blue)] text-white">
+            <SparklesIcon className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="font-display text-lg font-semibold leading-tight text-[var(--navy-dark)]">
+              AI Assistant
+            </h2>
+            <p className="text-xs text-[var(--gray-text)]">Creates, edits and moves cards</p>
+          </div>
         </div>
         <button
           type="button"
-          onClick={() => setIsOpen(false)}
-          className="rounded-full border border-[var(--stroke)] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close"
+          className="rounded-full p-2 text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]"
         >
-          Close
+          <CloseIcon className="h-5 w-5" />
         </button>
       </div>
 
-      <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-6">
+      <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
         {messages.length === 0 && (
           <p className="text-sm leading-6 text-[var(--gray-text)]">
             Ask me to create, edit or move cards on your board.
@@ -91,10 +90,10 @@ export const ChatSidebar = ({ onBoardChange }: ChatSidebarProps) => {
           <div
             key={index}
             className={clsx(
-              "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6",
+              "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-6",
               message.role === "user"
-                ? "self-end whitespace-pre-wrap bg-[var(--primary-blue)] text-white"
-                : "chat-markdown self-start bg-[var(--surface)] text-[var(--navy-dark)]"
+                ? "self-end whitespace-pre-wrap rounded-br-md bg-[var(--primary-blue)] text-white"
+                : "chat-markdown self-start rounded-bl-md bg-[var(--surface)] text-[var(--navy-dark)]"
             )}
           >
             {message.role === "user" ? (
@@ -122,14 +121,16 @@ export const ChatSidebar = ({ onBoardChange }: ChatSidebarProps) => {
           onChange={(event) => setInput(event.target.value)}
           aria-label="Message"
           placeholder="Ask the AI..."
-          className="min-w-0 flex-1 rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
+          className="min-w-0 flex-1 rounded-full border border-[var(--stroke-strong)] bg-white px-4 py-2 text-sm text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
         />
         <button
           type="submit"
           disabled={isLoading}
-          className="rounded-full bg-[var(--secondary-purple)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-50"
+          aria-label="Send"
+          title="Send"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--secondary-purple)] text-white transition hover:brightness-110 disabled:opacity-50"
         >
-          Send
+          <SendIcon className="h-4 w-4" />
         </button>
       </form>
     </aside>
