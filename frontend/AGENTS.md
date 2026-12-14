@@ -6,15 +6,17 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Built as a static
 
 - `src/app/layout.tsx` - root layout; loads Space Grotesk (`--font-display`) and Manrope (`--font-body`) via `next/font/google`.
 - `src/app/page.tsx` - client component; checks the session via `/api/me` and shows `LoginForm` or `Workspace`.
-- `src/lib/api.ts` - backend calls: `getMe`, `login`, `register`, `logout`, `changePassword`, `deleteAccount` (the account calls return an error message or null / ok flag), `listBoards`, `createBoard`, `renameBoard`, `deleteBoard`, `getBoard(id)`, `saveBoard(id, board)` (saves are queued so they reach the server in order), `sendChat(boardId, message, history)` (waits for pending saves so the AI sees the latest board).
+- `src/lib/api.ts` - backend calls: `getMe`, `login`, `register`, `logout`, `changePassword`, `deleteAccount` (the account calls return an error message or null / ok flag), `getOverview`, `listBoards`, `createBoard`, `renameBoard`, `deleteBoard`, `getBoard(id)`, `saveBoard(id, board)` (saves are queued so they reach the server in order), `sendChat(boardId, message, history)` (waits for pending saves so the AI sees the latest board).
 - `src/components/LoginForm.tsx` - username/password form that toggles between "Sign in" and "Create account"; shows errors.
-- `src/components/Workspace.tsx` - signed-in shell: loads the board list, keeps the selected board (remembered in `localStorage` under `pm-selected-board`), handles create/rename/delete (delete asks `window.confirm`), renders `BoardsSidebar`, the selected `KanbanBoard` (keyed by id) and `AccountDialog`; a menu bar with an "Open menu" button below `md`.
-- `src/components/BoardsSidebar.tsx` - `nav` "Boards": board list (selected has `aria-current="page"`), "New board" button, per-board "Rename <name>" / "Delete <name>" icon buttons (delete hidden for the only board), inline name input (Enter saves, Escape or blur cancels), account button and Log out; fixed overlay below `md`.
+- `src/components/Workspace.tsx` - signed-in shell: loads the board list, keeps the selection (a board id or `"overview"`, remembered in `localStorage` under `pm-selected-board`), handles create/rename/delete (delete asks `window.confirm`), renders `BoardsSidebar`, the selected `KanbanBoard` (keyed by id) or `Overview`, and `AccountDialog`; a menu bar with an "Open menu" button below `md`.
+- `src/components/BoardsSidebar.tsx` - `nav` "Boards": "Overview" button, board list (selected has `aria-current="page"`), "New board" button, per-board "Rename <name>" / "Delete <name>" icon buttons (delete hidden for the only board), inline name input (Enter saves, Escape or blur cancels), account button and Log out; fixed overlay below `md`.
+- `src/components/Overview.tsx` - loads `/api/overview` on mount: stat tiles (Boards, Cards, Overdue), board tiles (`aria-label` "Open <name>"; card count, % done, per-column counts), and the "Overdue" / "Due in the next 7 days" regions whose items open the card's board.
 - `src/components/AccountDialog.tsx` - `role="dialog"` "Account": change password (status message) and delete account (password confirm); closes on backdrop, Close or Escape.
 - `src/app/globals.css` - Tailwind import and CSS variables for the color scheme (`--accent-yellow`, `--primary-blue`, `--secondary-purple`, `--navy-dark`, `--gray-text`, plus `--surface`, `--column`, `--stroke`, `--stroke-strong`, `--shadow`).
 - `src/lib/kanban.ts` - data model and pure logic:
   - `BoardData = { columns: Column[]; cards: Record<string, Card> }`, `Column = { id, title, cardIds }`, `Card = { id, title, details, priority, dueDate, labels }`
   - `CardFilter`, `EMPTY_FILTER`, `isFilterActive`, `matchesFilter(card, filter, isDone)`, `boardLabels(board)`
+  - `isDueSoon(dueDate, today, days = 7)`, `plural(count, word)`
   - `newCard`, `PRIORITIES`, `DONE_COLUMN_ID`, `today()`, `isOverdue`, `formatDueDate`, `parseLabels` (comma-separated, unique, capped to the backend limits)
   - `moveCard(columns, activeId, overId)` - reorder within a column or move across columns (drop on card or on column)
   - `createId(prefix)` - random id generator
@@ -32,7 +34,7 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Built as a static
 ## Test helpers
 
 - `src/test/board.ts` - `sampleBoard`, same as the backend's default board.
-- `src/test/api.ts` - `mockApi()` stubs `fetch` with a stateful fake backend (boards in memory: "My Board" id 1 is `sampleBoard`, `extraBoards` adds empty ones; every password is `password`, username `taken` is taken; chat response and status configurable) and exposes `callsTo(pattern, method)`, `savedBoards()` and `chatRequests()` (with `url`).
+- `src/test/api.ts` - `mockApi()` stubs `fetch` with a stateful fake backend (boards in memory: "My Board" id 1 is `sampleBoard`, `extraBoards` adds empty ones; every password is `password`, username `taken` is taken; `/api/overview` is computed with the backend's rules, so keep them in step; chat response and status configurable) and exposes `callsTo(pattern, method)`, `savedBoards()` and `chatRequests()` (with `url`).
 
 ## Test hooks
 
@@ -41,7 +43,7 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Built as a static
 ## Tests
 
 - Unit (Vitest + Testing Library, jsdom): `src/lib/kanban.test.ts` (moveCard), `src/components/KanbanBoard.test.tsx` (load, and each action renders and saves the expected board), `src/app/page.test.tsx` (sign in/out, sign up, account deletion), `src/components/Workspace.test.tsx` (boards), `src/components/AccountDialog.test.tsx`, `src/components/ChatSidebar.test.tsx` (messages, history, board update, error). Run `npm run test:unit`; add `-- --coverage` for a coverage report of `src/`.
-- E2E (Playwright, Chromium, parallel): `tests/helpers.ts` exports a `test` whose `username` fixture signs up a fresh user (password `PASSWORD`), opens their seeded board and deletes the account afterwards; tests that use it never share data. Specs: `auth.spec.ts`, `account.spec.ts`, `boards.spec.ts`, `kanban.spec.ts` (each action persists across reload and sign out/in), `filters.spec.ts`, `chat.spec.ts` (live AI; skipped when the project `.env` has no `OPENROUTER_API_KEY`). Next.js renders an empty `role="alert"` route announcer, so filter alerts by text. Runs against the Docker container at http://localhost:8000, so start it first with `scripts/start.*`. Run `npm run test:e2e`.
+- E2E (Playwright, Chromium, parallel): `tests/helpers.ts` exports a `test` whose `username` fixture signs up a fresh user (password `PASSWORD`), opens their seeded board and deletes the account afterwards; tests that use it never share data. Specs: `auth.spec.ts`, `account.spec.ts`, `boards.spec.ts`, `kanban.spec.ts` (each action persists across reload and sign out/in), `filters.spec.ts`, `overview.spec.ts`, `chat.spec.ts` (live AI; skipped when the project `.env` has no `OPENROUTER_API_KEY`). Next.js renders an empty `role="alert"` route announcer, so filter alerts by text. Runs against the Docker container at http://localhost:8000, so start it first with `scripts/start.*`. Run `npm run test:e2e`.
 
 ## Notes
 

@@ -134,4 +134,26 @@ describe("Workspace", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close menu" }));
     expect(nav()).toHaveClass("hidden");
   });
+
+  it("opens the overview, remembers it and opens a board from it", async () => {
+    await renderWorkspace({ extraBoards: ["Launch"] });
+    await userEvent.click(within(nav()).getByRole("button", { name: "Overview" }));
+    expect(await heading("Overview")).toBeInTheDocument();
+    expect(within(nav()).getByRole("button", { name: "Overview" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(localStorage.getItem("pm-selected-board")).toBe("overview");
+
+    await userEvent.click(screen.getByRole("button", { name: "Open Launch" }));
+    expect(await heading("Launch")).toBeInTheDocument();
+    expect(localStorage.getItem("pm-selected-board")).toBe("2");
+  });
+
+  it("starts on the overview when it was open last", async () => {
+    localStorage.setItem("pm-selected-board", "overview");
+    mockApi();
+    render(<Workspace username="user" onLogout={() => {}} onAccountDeleted={() => {}} />);
+    expect(await heading("Overview")).toBeInTheDocument();
+  });
 });

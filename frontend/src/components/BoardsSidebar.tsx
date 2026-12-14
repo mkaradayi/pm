@@ -3,6 +3,7 @@ import clsx from "clsx";
 import type { BoardSummary } from "@/lib/api";
 import {
   BoardIcon,
+  ChartIcon,
   CloseIcon,
   LogoutIcon,
   PencilIcon,
@@ -13,11 +14,12 @@ import {
 
 type BoardsSidebarProps = {
   boards: BoardSummary[];
-  selectedId: number;
+  // A board id, or "overview"
+  selected: number | "overview";
   username: string;
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (id: number) => void;
+  onSelect: (selected: number | "overview") => void;
   onCreate: (name: string) => void;
   onRename: (id: number, name: string) => void;
   onDelete: (id: number) => void;
@@ -65,7 +67,7 @@ const iconButton =
 
 export const BoardsSidebar = ({
   boards,
-  selectedId,
+  selected,
   username,
   isOpen,
   onClose,
@@ -98,6 +100,25 @@ export const BoardsSidebar = ({
           className={clsx(iconButton, "md:hidden")}
         >
           <CloseIcon className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="px-2 pt-3">
+        <button
+          type="button"
+          onClick={() => onSelect("overview")}
+          aria-current={selected === "overview" ? "page" : undefined}
+          className={clsx(
+            "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition",
+            selected === "overview"
+              ? "bg-white font-semibold text-[var(--navy-dark)] shadow-[0_1px_2px_rgba(3,33,71,0.08)]"
+              : "text-[var(--gray-text)] hover:bg-white/70 hover:text-[var(--navy-dark)]"
+          )}
+        >
+          <ChartIcon
+            className={clsx("h-4 w-4", selected === "overview" && "text-[var(--primary-blue)]")}
+          />
+          Overview
         </button>
       </div>
 
@@ -135,10 +156,10 @@ export const BoardsSidebar = ({
               <button
                 type="button"
                 onClick={() => onSelect(board.id)}
-                aria-current={board.id === selectedId ? "page" : undefined}
+                aria-current={board.id === selected ? "page" : undefined}
                 className={clsx(
                   "flex w-full items-center gap-2 rounded-lg px-3 py-2 pr-16 text-left text-sm transition",
-                  board.id === selectedId
+                  board.id === selected
                     ? "bg-white font-semibold text-[var(--navy-dark)] shadow-[0_1px_2px_rgba(3,33,71,0.08)]"
                     : "text-[var(--gray-text)] hover:bg-white/70 hover:text-[var(--navy-dark)]"
                 )}
@@ -146,7 +167,7 @@ export const BoardsSidebar = ({
                 <BoardIcon
                   className={clsx(
                     "h-4 w-4 shrink-0",
-                    board.id === selectedId && "text-[var(--primary-blue)]"
+                    board.id === selected && "text-[var(--primary-blue)]"
                   )}
                 />
                 <span className="truncate">{board.name}</span>

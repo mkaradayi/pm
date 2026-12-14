@@ -1,5 +1,5 @@
-import type { BoardSummary, ChatResponse } from "@/lib/api";
-import type { BoardData } from "@/lib/kanban";
+import type { BoardSummary, ChatResponse, Overview } from "@/lib/api";
+import { DONE_COLUMN_ID, type BoardData } from "@/lib/kanban";
 import { sampleBoard } from "@/test/board";
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -42,6 +42,41 @@ export const mockApi = ({
       updatedAt: "2026-01-01T00:00:00+00:00",
     };
   };
+  // Same rules as the backend's GET /api/overview
+  const overview = (): Overview => {
+    const ids = [...boards.keys()];
+    const dueCards = ids.flatMap((id) => {
+      const { name, data } = boards.get(id)!;
+      return data.columns
+        .filter((column) => column.id !== DONE_COLUMN_ID)
+        .flatMap((column) =>
+          column.cardIds
+            .map((cardId) => data.cards[cardId])
+            .filter((card) => card.dueDate)
+            .map((card) => ({
+              boardId: id,
+              boardName: name,
+              cardId: card.id,
+              title: card.title,
+              priority: card.priority,
+              dueDate: card.dueDate!,
+              columnTitle: column.title,
+            }))
+        );
+    });
+    dueCards.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.boardId - b.boardId);
+    return {
+      boards: ids.map((id) => ({
+        ...summary(id),
+        columns: boards.get(id)!.data.columns.map((column) => ({
+          id: column.id,
+          title: column.title,
+          cardCount: column.cardIds.length,
+        })),
+      })),
+      dueCards,
+    };
+  };
   addBoard("My Board", structuredClone(sampleBoard));
   extraBoards.forEach((name) => addBoard(name, emptyBoard()));
 
@@ -73,6 +108,9 @@ export const mockApi = ({
       return body.password === "password"
         ? jsonResponse(200, { ok: true })
         : jsonResponse(403, {});
+    }
+    if (url === "/api/overview") {
+      return jsonResponse(200, overview());
     }
     if (url === "/api/boards") {
       if (method === "POST") return jsonResponse(201, addBoard(body.name, emptyBoard()));

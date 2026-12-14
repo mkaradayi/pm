@@ -34,6 +34,13 @@ export const today = () => {
 export const isOverdue = (dueDate: string | null, todayDate = today()) =>
   dueDate !== null && dueDate < todayDate;
 
+// Due today or within the next `days` days (not overdue)
+export const isDueSoon = (dueDate: string, todayDate = today(), days = 7) => {
+  const limit = new Date(`${todayDate}T00:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate() + days);
+  return dueDate >= todayDate && dueDate <= limit.toISOString().slice(0, 10);
+};
+
 // "Mar 15", with the year when it is not the current one
 export const formatDueDate = (dueDate: string, todayDate = today()) => {
   const date = new Date(`${dueDate}T00:00:00Z`);
@@ -211,3 +218,7 @@ export const matchesFilter = (
 // Every label used on the board, sorted
 export const boardLabels = (board: BoardData) =>
   [...new Set(Object.values(board.cards).flatMap((card) => card.labels))].sort();
+
+// "1 card", "2 cards"
+export const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 ? "" : "s"}`;

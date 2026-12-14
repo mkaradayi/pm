@@ -86,3 +86,9 @@ export const BoardIcon = (props: IconProps) => (
     <path d="M9 4v16M15 4v16" />
   </Icon>
 );
+
+export const ChartIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Icon>
+);

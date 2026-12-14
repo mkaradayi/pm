@@ -224,9 +224,20 @@ Implementation notes:
 
 Success criteria: cards can be found by text and narrowed by priority, label and overdue; all tests pass.
 
+## Part 15: Overview
+
+- [x] `GET /api/overview`: every board with its card count per column, and every card with a due date outside the Done column (`dueCards`, earliest first, with board and column names). Overdue / due-soon is decided in the browser with the user's local date, like on cards
+- [x] "Overview" entry at the top of the sidebar (remembered like boards): totals (boards, cards, overdue), a tile per board (card count, "% done" bar from the Done column, per-column counts; opens the board), "Overdue" and "Due in the next 7 days" lists (open the card's board)
+- [x] Fix: the seed board is now created with the user (on sign-up, and at startup for users without boards), not lazily by the first board list. Creating a board through the API before listing used to leave the user without "My Board"; found while taking a screenshot
+- [x] "1 card" instead of "1 cards" (`plural` helper)
+- [x] Backend tests: overview contents, ordering across boards, Done excluded, renamed columns, isolation; seed board on sign-up before listing; migrated users without a board get one
+- [x] Unit tests: `Overview` (totals, tiles, opening boards, due lists, empty states), Workspace overview selection and memory, `isDueSoon`, `plural`. The fake backend in `src/test/api.ts` mirrors the overview rules
+- [x] E2E: overview lists boards and due cards, stays selected on reload, opens a board from a due card
+
+Success criteria: users see all boards and what is overdue or due soon in one place; all tests pass.
+
 ## Roadmap (next Parts)
 
-- Part 15: Board overview: a dashboard of all boards with card counts per column and overdue cards
 - Backend coverage reporting needs `pytest-cov` (new package, needs approval)
 
 ## Open items

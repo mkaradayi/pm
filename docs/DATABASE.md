@@ -36,7 +36,7 @@ CREATE INDEX boards_user_id ON boards(user_id);
 
 - Usernames are unique ignoring case. Passwords are hashed with `hashlib.scrypt` (n=2^14, r=8, p=1, 16-byte random salt).
 - Sessions survive server restarts. Expired sessions are deleted when someone signs in.
-- A user has any number of boards (at least one through the API). Deleting a user deletes their boards and sessions.
+- A user has any number of boards, and at least one. Deleting a user deletes their boards and sessions.
 
 ## Board JSON
 
@@ -74,8 +74,8 @@ The backend validates the shape with Pydantic models (`Card`, `Column`, `BoardDa
 
 ## Lifecycle
 
-1. On startup, the backend creates the database file and tables if missing (or migrates a version 0 database, see below) and makes sure the seed user `user` / `password` exists.
-2. `GET /api/boards`: lists the user's boards; a user without boards gets "My Board" with the default seed board (5 columns, 8 cards).
+1. On startup, the backend creates the database file and tables if missing (or migrates a version 0 database, see below), makes sure the seed user `user` / `password` exists, and gives every user without a board "My Board" with the default seed board (5 columns, 8 cards).
+2. Signing up creates the user and their "My Board" in one transaction. Every user therefore always has at least one board.
 3. `POST /api/boards` creates a board with the 5 fixed columns and no cards. `PUT /api/boards/{id}` validates and replaces `data`; `PATCH` renames; `DELETE` removes (not the last one).
 
 ## Migrations

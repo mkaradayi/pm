@@ -2,6 +2,7 @@ import {
   boardLabels,
   EMPTY_FILTER,
   formatDueDate,
+  isDueSoon,
   isFilterActive,
   matchesFilter,
   newCard,
@@ -11,6 +12,7 @@ import {
   isOverdue,
   moveCard,
   parseLabels,
+  plural,
   today,
   type Column,
 } from "@/lib/kanban";
@@ -61,6 +63,22 @@ describe("card fields", () => {
   it("formats due dates, with the year only when it differs", () => {
     expect(formatDueDate("2026-03-05", "2026-12-14")).toBe("Mar 5");
     expect(formatDueDate("2027-01-31", "2026-12-14")).toBe("Jan 31, 2027");
+  });
+
+  it("detects cards due within a week", () => {
+    expect(isDueSoon("2026-12-14", "2026-12-14")).toBe(true);
+    expect(isDueSoon("2026-12-21", "2026-12-14")).toBe(true);
+    expect(isDueSoon("2026-12-22", "2026-12-14")).toBe(false);
+    expect(isDueSoon("2026-12-13", "2026-12-14")).toBe(false);
+    // Across a month and year end
+    expect(isDueSoon("2027-01-02", "2026-12-28")).toBe(true);
+    expect(isDueSoon("2026-12-31", "2026-12-28", 2)).toBe(false);
+  });
+
+  it("pluralizes counts", () => {
+    expect(plural(0, "card")).toBe("0 cards");
+    expect(plural(1, "card")).toBe("1 card");
+    expect(plural(2, "card")).toBe("2 cards");
   });
 
   it("returns today as YYYY-MM-DD", () => {

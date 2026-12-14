@@ -27,6 +27,7 @@ import {
   matchesFilter,
   moveCard,
   newCard,
+  plural,
   type BoardData,
   type Card,
 } from "@/lib/kanban";
@@ -155,7 +156,7 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
               <p className="text-xs text-[var(--gray-text)]">
                 {isFiltered
                   ? `${visibleCount} of ${cardCount} cards match`
-                  : `${cardCount} cards across ${board.columns.length} columns`}
+                  : `${plural(cardCount, "card")} across ${board.columns.length} columns`}
               </p>
             </div>
           </div>

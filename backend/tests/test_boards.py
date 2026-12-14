@@ -21,7 +21,18 @@ def test_requires_sign_in(client):
     assert client.delete("/api/boards/1").status_code == 401
 
 
-def test_first_list_creates_default_board(auth_client):
+def test_create_before_list_keeps_seed_board(client):
+    """New users get "My Board" when they sign up, not on the first list."""
+    register(client)
+    client.post("/api/boards", json={"name": "Second"})
+    boards = client.get("/api/boards").json()
+    assert [(b["name"], b["cardCount"]) for b in boards] == [
+        ("My Board", 8),
+        ("Second", 0),
+    ]
+
+
+def test_seed_user_has_default_board(auth_client):
     boards = auth_client.get("/api/boards").json()
     assert len(boards) == 1
     assert boards[0]["name"] == "My Board"

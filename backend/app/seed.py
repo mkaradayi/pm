@@ -1,5 +1,8 @@
 from app.models import BoardData
 
+# Cards in this column are finished: never overdue, not listed as due
+DONE_COLUMN_ID = "col-done"
+
 # A user's first board. New boards start as EMPTY_BOARD. frontend/src/test/board.ts keeps an identical copy.
 DEFAULT_BOARD = BoardData.model_validate(
     {

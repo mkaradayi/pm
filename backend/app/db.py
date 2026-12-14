@@ -8,6 +8,7 @@ from app.models import BoardData, BoardSummary, User
 from app.seed import DEFAULT_BOARD, EMPTY_BOARD
 
 SCHEMA_VERSION = 1
+FIRST_BOARD_NAME = "My Board"
 SESSION_LIFETIME = timedelta(days=30)
 
 SCHEMA = """
@@ -90,6 +91,14 @@ def init_db(seed_username: str, seed_password_hash: str):
             "WHERE users.password_hash = ''",
             (seed_username, seed_password_hash, now()),
         )
+        # Every user has at least one board: give users without one the seed board
+        # (the seed user, and users migrated without a board)
+        conn.execute(
+            "INSERT INTO boards (user_id, name, data, created_at, updated_at) "
+            "SELECT id, ?, ?, ?, ? FROM users "
+            "WHERE id NOT IN (SELECT user_id FROM boards)",
+            (FIRST_BOARD_NAME, DEFAULT_BOARD.model_dump_json(), now(), now()),
+        )
 
 
 # Users
@@ -109,6 +118,17 @@ def create_user(username: str, password_hash: str) -> User | None:
             )
         except sqlite3.IntegrityError:
             return None
+        conn.execute(
+            "INSERT INTO boards (user_id, name, data, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                cursor.lastrowid,
+                FIRST_BOARD_NAME,
+                DEFAULT_BOARD.model_dump_json(),
+                now(),
+                now(),
+            ),
+        )
         return User(id=cursor.lastrowid, username=username)
 
 
@@ -191,25 +211,33 @@ def to_summary(row: sqlite3.Row) -> BoardSummary:
 
 
 def list_boards(user_id: int) -> list[BoardSummary]:
-    """The user's boards, oldest first. A user without boards gets the seed board."""
+    """The user's boards, oldest first."""
     with connect() as conn:
         rows = conn.execute(
             "SELECT id, name, data, updated_at FROM boards WHERE user_id = ? ORDER BY id",
             (user_id,),
         ).fetchall()
-    if not rows:
-        return [create_board(user_id, "My Board", DEFAULT_BOARD)]
     return [to_summary(row) for row in rows]
 
 
-def create_board(
-    user_id: int, name: str, board: BoardData = EMPTY_BOARD
-) -> BoardSummary:
+def list_boards_with_data(user_id: int) -> list[tuple[BoardSummary, BoardData]]:
+    """Like list_boards, with each board's data."""
+    summaries = list_boards(user_id)
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id, data FROM boards WHERE user_id = ?", (user_id,)
+        ).fetchall()
+    data = {row["id"]: BoardData.model_validate_json(row["data"]) for row in rows}
+    return [(summary, data[summary.id]) for summary in summaries]
+
+
+def create_board(user_id: int, name: str) -> BoardSummary:
+    """A new board with the fixed columns and no cards."""
     with connect() as conn:
         cursor = conn.execute(
             "INSERT INTO boards (user_id, name, data, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, ?)",
-            (user_id, name, board.model_dump_json(), now(), now()),
+            (user_id, name, EMPTY_BOARD.model_dump_json(), now(), now()),
         )
         row = conn.execute(
             "SELECT id, name, data, updated_at FROM boards WHERE id = ?",

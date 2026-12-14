@@ -5,6 +5,7 @@ import { AccountDialog } from "@/components/AccountDialog";
 import { BoardsSidebar } from "@/components/BoardsSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { MenuIcon } from "@/components/icons";
+import { Overview } from "@/components/Overview";
 import {
   createBoard,
   deleteBoard,
@@ -13,8 +14,10 @@ import {
   type BoardSummary,
 } from "@/lib/api";
 
-// Remembers the last opened board in this browser
+// Remembers the last opened board (or "overview") in this browser
 const SELECTED_KEY = "pm-selected-board";
+
+type Selected = number | "overview";
 
 type WorkspaceProps = {
   username: string;
@@ -24,21 +27,24 @@ type WorkspaceProps = {
 
 export const Workspace = ({ username, onLogout, onAccountDeleted }: WorkspaceProps) => {
   const [boards, setBoards] = useState<BoardSummary[] | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Selected | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   useEffect(() => {
     listBoards().then((loaded) => {
-      const remembered = Number(localStorage.getItem(SELECTED_KEY));
+      const remembered = localStorage.getItem(SELECTED_KEY);
       setBoards(loaded);
-      setSelectedId(
-        loaded.some((board) => board.id === remembered) ? remembered : loaded[0].id
-      );
+      if (remembered === "overview") {
+        setSelected("overview");
+      } else {
+        const id = Number(remembered);
+        setSelected(loaded.some((board) => board.id === id) ? id : loaded[0].id);
+      }
     });
   }, []);
 
-  if (!boards || selectedId === null) {
+  if (!boards || selected === null) {
     return (
       <p className="p-12 text-sm font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
         Loading boards...
@@ -46,9 +52,9 @@ export const Workspace = ({ username, onLogout, onAccountDeleted }: WorkspacePro
     );
   }
 
-  const select = (id: number) => {
-    localStorage.setItem(SELECTED_KEY, String(id));
-    setSelectedId(id);
+  const select = (next: Selected) => {
+    localStorage.setItem(SELECTED_KEY, String(next));
+    setSelected(next);
     setIsMenuOpen(false);
   };
 
@@ -71,18 +77,18 @@ export const Workspace = ({ username, onLogout, onAccountDeleted }: WorkspacePro
     await deleteBoard(id);
     const remaining = boards.filter((b) => b.id !== id);
     setBoards(remaining);
-    if (id === selectedId) {
+    if (id === selected) {
       select(remaining[0].id);
     }
   };
 
-  const selected = boards.find((board) => board.id === selectedId)!;
+  const selectedBoard = boards.find((board) => board.id === selected);
 
   return (
     <div className="flex h-dvh overflow-hidden">
       <BoardsSidebar
         boards={boards}
-        selectedId={selectedId}
+        selected={selected}
         username={username}
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
@@ -108,7 +114,15 @@ export const Workspace = ({ username, onLogout, onAccountDeleted }: WorkspacePro
           </span>
         </div>
         <div className="flex min-h-0 flex-1">
-          <KanbanBoard key={selected.id} boardId={selected.id} name={selected.name} />
+          {selectedBoard ? (
+            <KanbanBoard
+              key={selectedBoard.id}
+              boardId={selectedBoard.id}
+              name={selectedBoard.name}
+            />
+          ) : (
+            <Overview onOpenBoard={select} />
+          )}
         </div>
       </div>
       {isAccountOpen && (

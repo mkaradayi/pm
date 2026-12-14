@@ -25,7 +25,7 @@ Area-specific details live in `backend/AGENTS.md`, `frontend/AGENTS.md`, `script
 - E2E tests run against the Docker container (no Playwright `webServer`). Rerun the start script after backend or frontend changes before `npm run test:e2e`.
 - E2E tests sign up a throwaway user each (`username` fixture in `frontend/tests/helpers.ts`) and delete it afterwards; use that fixture for any test that changes data.
 - `npm run dev` has no backend: there is no `/api` proxy, so test the full app through Docker.
-- Frontend `src/test/board.ts` `sampleBoard` must match backend `DEFAULT_BOARD` in `backend/app/seed.py`.
+- Frontend `src/test/board.ts` `sampleBoard` must match backend `DEFAULT_BOARD` in `backend/app/seed.py` (an e2e test checks it). The fake backend in `frontend/src/test/api.ts` reimplements `/api/overview`; keep it in step with `backend/app/routes/overview.py`.
 - Column ids and order are fixed on every board. Only titles change, and the backend rejects AI operations on unknown columns.
 - Live AI tests (`backend/tests/test_ai_live.py`, `frontend/tests/chat.spec.ts`) call OpenRouter and can be flaky. Rerun before debugging.
 - The DB schema is versioned (`PRAGMA user_version`, `SCHEMA_VERSION` in `backend/app/db.py`). A schema change needs a migration step and a test in `backend/tests/test_db.py`; the `pm-data` volume holds real data.

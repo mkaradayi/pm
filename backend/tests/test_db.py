@@ -72,6 +72,19 @@ def test_migrates_v0_database(db_path):
     assert tables == {"users", "sessions", "boards"}
 
 
+def test_migrated_user_without_board_gets_one(db_path):
+    """Version 0 created boards on first read, so a user may have none."""
+    db_path.parent.mkdir(parents=True)
+    with sqlite3.connect(db_path) as conn:
+        conn.executescript(V0_SCHEMA)
+        conn.execute("INSERT INTO users (username) VALUES ('user')")
+
+    with TestClient(app) as client:
+        login(client)
+        boards = client.get("/api/boards").json()
+        assert [(b["name"], b["cardCount"]) for b in boards] == [("My Board", 8)]
+
+
 def test_deleting_user_cascades(client):
     user = db.create_user("bob", "hash")
     db.create_board(user.id, "Board")

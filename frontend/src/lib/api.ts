@@ -1,4 +1,4 @@
-import type { BoardData } from "@/lib/kanban";
+import type { BoardData, Priority } from "@/lib/kanban";
 
 export type BoardSummary = {
   id: number;
@@ -109,6 +109,32 @@ export const saveBoard = (id: number, board: BoardData) => {
     .then(() => sendJson("PUT", `/api/boards/${id}`, board));
   return lastSave;
 };
+
+// Overview of all boards
+
+export type BoardOverview = {
+  id: number;
+  name: string;
+  updatedAt: string;
+  cardCount: number;
+  columns: { id: string; title: string; cardCount: number }[];
+};
+
+export type DueCard = {
+  boardId: number;
+  boardName: string;
+  cardId: string;
+  title: string;
+  priority: Priority | null;
+  dueDate: string;
+  columnTitle: string;
+};
+
+// dueCards: cards with a due date outside the Done column, earliest first
+export type Overview = { boards: BoardOverview[]; dueCards: DueCard[] };
+
+export const getOverview = async (): Promise<Overview> =>
+  json(await fetch("/api/overview"));
 
 // AI chat
 
