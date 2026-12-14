@@ -162,3 +162,52 @@ export const createId = (prefix: string) => {
   const timePart = Date.now().toString(36);
   return `${prefix}-${randomPart}${timePart}`;
 };
+
+export type CardFilter = {
+  text: string;
+  priority: Priority | "";
+  label: string;
+  overdueOnly: boolean;
+};
+
+export const EMPTY_FILTER: CardFilter = {
+  text: "",
+  priority: "",
+  label: "",
+  overdueOnly: false,
+};
+
+export const isFilterActive = (filter: CardFilter) =>
+  filter.text.trim() !== "" ||
+  filter.priority !== "" ||
+  filter.label !== "" ||
+  filter.overdueOnly;
+
+// Text matches the title, details or a label, ignoring case
+export const matchesFilter = (
+  card: Card,
+  filter: CardFilter,
+  isDone: boolean,
+  todayDate = today()
+) => {
+  const text = filter.text.trim().toLowerCase();
+  if (
+    text &&
+    ![card.title, card.details, ...card.labels].some((value) =>
+      value.toLowerCase().includes(text)
+    )
+  ) {
+    return false;
+  }
+  if (filter.priority && card.priority !== filter.priority) {
+    return false;
+  }
+  if (filter.label && !card.labels.includes(filter.label)) {
+    return false;
+  }
+  return !filter.overdueOnly || (!isDone && isOverdue(card.dueDate, todayDate));
+};
+
+// Every label used on the board, sorted
+export const boardLabels = (board: BoardData) =>
+  [...new Set(Object.values(board.cards).flatMap((card) => card.labels))].sort();

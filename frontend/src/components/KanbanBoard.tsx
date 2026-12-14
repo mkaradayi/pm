@@ -13,11 +13,23 @@ import {
 } from "@dnd-kit/core";
 import { CardDialog } from "@/components/CardDialog";
 import { ChatSidebar } from "@/components/ChatSidebar";
+import { FilterBar } from "@/components/FilterBar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { SparklesIcon } from "@/components/icons";
 import { getBoard, saveBoard } from "@/lib/api";
-import { createId, moveCard, newCard, type BoardData, type Card } from "@/lib/kanban";
+import {
+  boardLabels,
+  createId,
+  DONE_COLUMN_ID,
+  EMPTY_FILTER,
+  isFilterActive,
+  matchesFilter,
+  moveCard,
+  newCard,
+  type BoardData,
+  type Card,
+} from "@/lib/kanban";
 
 type KanbanBoardProps = {
   boardId: number;
@@ -29,6 +41,7 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [filter, setFilter] = useState(EMPTY_FILTER);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const sensors = useSensors(
@@ -118,6 +131,16 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   // The AI may delete the card while its dialog is open
   const openCard = openCardId ? board.cards[openCardId] : undefined;
   const cardCount = Object.keys(board.cards).length;
+  const isFiltered = isFilterActive(filter);
+  const visibleCards = Object.fromEntries(
+    board.columns.map((column) => [
+      column.id,
+      column.cardIds
+        .map((cardId) => board.cards[cardId])
+        .filter((card) => matchesFilter(card, filter, column.id === DONE_COLUMN_ID)),
+    ])
+  );
+  const visibleCount = Object.values(visibleCards).flat().length;
 
   return (
     <div className="flex h-full min-w-0 flex-1 overflow-hidden">
@@ -130,11 +153,14 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
                 {name}
               </h1>
               <p className="text-xs text-[var(--gray-text)]">
-                {cardCount} cards across {board.columns.length} columns
+                {isFiltered
+                  ? `${visibleCount} of ${cardCount} cards match`
+                  : `${cardCount} cards across ${board.columns.length} columns`}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterBar filter={filter} labels={boardLabels(board)} onChange={setFilter} />
             {!isChatOpen && (
               <button
                 type="button"
@@ -159,7 +185,8 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
               <KanbanColumn
                 key={column.id}
                 column={column}
-                cards={column.cardIds.map((cardId) => board.cards[cardId])}
+                cards={visibleCards[column.id]}
+                totalCount={column.cardIds.length}
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
                 onDeleteCard={handleDeleteCard}

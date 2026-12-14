@@ -7,7 +7,9 @@ import { NewCardForm } from "@/components/NewCardForm";
 
 type KanbanColumnProps = {
   column: Column;
+  // Cards to show (filtered); totalCount includes hidden ones
   cards: Card[];
+  totalCount: number;
   onRename: (columnId: string, title: string) => void;
   onAddCard: (columnId: string, title: string, details: string) => void;
   onDeleteCard: (columnId: string, cardId: string) => void;
@@ -17,6 +19,7 @@ type KanbanColumnProps = {
 export const KanbanColumn = ({
   column,
   cards,
+  totalCount,
   onRename,
   onAddCard,
   onDeleteCard,
@@ -42,11 +45,11 @@ export const KanbanColumn = ({
           aria-label="Column title"
         />
         <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--gray-text)]">
-          {cards.length}
+          {cards.length === totalCount ? totalCount : `${cards.length}/${totalCount}`}
         </span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3 pt-1">
-        <SortableContext items={column.cardIds} strategy={verticalListSortingStrategy}>
+        <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
           {cards.map((card) => (
             <KanbanCard
               key={card.id}
@@ -59,7 +62,7 @@ export const KanbanColumn = ({
         </SortableContext>
         {cards.length === 0 && (
           <div className="flex items-center justify-center rounded-xl border border-dashed border-[var(--stroke-strong)] px-3 py-6 text-center text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
-            Drop a card here
+            {totalCount > 0 ? "No matching cards" : "Drop a card here"}
           </div>
         )}
         <NewCardForm

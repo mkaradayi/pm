@@ -212,9 +212,20 @@ Implementation notes:
 - Cards added through the form no longer get "No details yet." as details; details stay empty.
 - The draggable card is `role="button"` and its accessible name includes its inner buttons' labels, so tests match the edit/delete buttons by exact name or inside the card.
 
+## Part 14: Search and filter
+
+- [x] Filtering runs in the browser on the loaded board (no API change): `CardFilter` with `matchesFilter`, `isFilterActive`, `boardLabels` in `kanban.ts`
+- [x] `FilterBar` in the board header: text search (title, details, labels; case-insensitive), priority, label (from the board's labels), "Overdue" toggle (`aria-pressed`; cards in Done never count), "Clear filters"
+- [x] Columns show only matching cards, a `visible/total` count while filtered and "No matching cards" when all are hidden; the header shows "N of M cards match"
+- [x] Editing, deleting and dragging while filtered keep hidden cards (the board state is never filtered, only the rendering)
+- [x] Filters are not saved: they reset on reload and when switching boards
+- [x] Unit tests: filter functions; board search, priority/label filters, label options, overdue, clear, delete while filtered
+- [x] E2E: search and filters; drag into a column whose cards are hidden, then reload shows all cards kept
+
+Success criteria: cards can be found by text and narrowed by priority, label and overdue; all tests pass.
+
 ## Roadmap (next Parts)
 
-- Part 14: Search and filter cards on a board (text, priority, label, overdue)
 - Part 15: Board overview: a dashboard of all boards with card counts per column and overdue cards
 - Backend coverage reporting needs `pytest-cov` (new package, needs approval)
 

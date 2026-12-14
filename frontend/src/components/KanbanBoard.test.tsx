@@ -183,4 +183,72 @@ describe("KanbanBoard", () => {
       labels: [],
     });
   });
+
+  describe("filters", () => {
+    const visibleCardIds = () =>
+      screen.getAllByTestId(/^card-/).map((card) => card.dataset.testid);
+
+    it("searches cards by text", async () => {
+      await renderBoard();
+      await userEvent.type(screen.getByLabelText("Search cards"), "layout");
+      expect(visibleCardIds()).toEqual(["card-card-3", "card-card-5"]);
+      expect(screen.getByText("2 of 8 cards match")).toBeInTheDocument();
+      // Columns show matching / total counts and an empty state
+      const progress = screen.getByTestId("column-col-progress");
+      expect(within(progress).getByText("1/2")).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId("column-col-done")).getByText(/no matching cards/i)
+      ).toBeInTheDocument();
+    });
+
+    it("filters by priority and label", async () => {
+      await renderBoard();
+      await userEvent.selectOptions(screen.getByLabelText("Filter by priority"), "medium");
+      expect(visibleCardIds()).toEqual(["card-card-2", "card-card-5"]);
+      await userEvent.selectOptions(screen.getByLabelText("Filter by label"), "design");
+      expect(visibleCardIds()).toEqual(["card-card-5"]);
+    });
+
+    it("offers the board's labels", async () => {
+      await renderBoard();
+      const options = within(screen.getByLabelText("Filter by label")).getAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual([
+        "Any label",
+        "design",
+        "research",
+        "strategy",
+      ]);
+    });
+
+    it("shows only overdue cards", async () => {
+      await renderBoard();
+      const toggle = screen.getByRole("button", { name: "Overdue" });
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-pressed", "true");
+      // Both seeded due dates (2026-02-20, 2026-03-15) are in the past
+      expect(visibleCardIds()).toEqual(["card-card-3", "card-card-6"]);
+    });
+
+    it("clears the filters", async () => {
+      await renderBoard();
+      expect(screen.queryByRole("button", { name: /clear filters/i })).not.toBeInTheDocument();
+      await userEvent.type(screen.getByLabelText("Search cards"), "nothing matches this");
+      expect(screen.queryAllByTestId(/^card-/)).toHaveLength(0);
+      await userEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+      expect(screen.getAllByTestId(/^card-/)).toHaveLength(8);
+      expect(screen.getByLabelText("Search cards")).toHaveValue("");
+      expect(screen.getByText("8 cards across 5 columns")).toBeInTheDocument();
+    });
+
+    it("keeps hidden cards when a visible card is edited", async () => {
+      const { savedBoards } = await renderBoard();
+      await userEvent.type(screen.getByLabelText("Search cards"), "roadmap");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Delete Align roadmap themes" })
+      );
+      const saved = await lastSaved(savedBoards);
+      expect(Object.keys(saved.cards)).toHaveLength(7);
+      expect(saved.columns[0].cardIds).toEqual(["card-2"]);
+    });
+  });
 });
