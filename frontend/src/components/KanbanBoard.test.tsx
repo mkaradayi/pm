@@ -5,7 +5,7 @@ import { mockApi } from "@/test/api";
 
 const renderBoard = async () => {
   const api = mockApi();
-  render(<KanbanBoard onLogout={() => {}} />);
+  render(<KanbanBoard boardId={1} name="My Board" />);
   await screen.findAllByTestId(/column-/i);
   return api;
 };
@@ -24,10 +24,19 @@ afterEach(() => {
 describe("KanbanBoard", () => {
   it("shows a loading state, then the board from the API", async () => {
     mockApi();
-    render(<KanbanBoard onLogout={() => {}} />);
+    render(<KanbanBoard boardId={1} name="My Board" />);
     expect(screen.getByText(/loading board/i)).toBeInTheDocument();
     expect(await screen.findAllByTestId(/column-/i)).toHaveLength(5);
     expect(screen.getByText("Align roadmap themes")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "My Board" })).toBeInTheDocument();
+  });
+
+  it("saves to its own board", async () => {
+    const { callsTo } = await renderBoard();
+    await userEvent.click(
+      screen.getByRole("button", { name: /delete align roadmap themes/i })
+    );
+    await waitFor(() => expect(callsTo(/^\/api\/boards\/1$/, "PUT")).toHaveLength(1));
   });
 
   it("does not save on load", async () => {

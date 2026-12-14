@@ -1,58 +1,123 @@
-import type { ChatResponse } from "@/lib/api";
+import type { BoardSummary, ChatResponse } from "@/lib/api";
 import type { BoardData } from "@/lib/kanban";
 import { sampleBoard } from "@/test/board";
 
 const jsonResponse = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status });
+  new Response(status === 204 ? null : JSON.stringify(body), { status });
 
 type MockApiOptions = {
   signedIn?: boolean;
   chatStatus?: number;
   chatResponse?: ChatResponse;
+  // Extra boards after "My Board" (id 1, the sample board); each starts empty
+  extraBoards?: string[];
 };
 
-// Stubs global fetch with a fake backend. Returns the mock and a helper that
-// lists every board sent with PUT /api/board, in order.
+const emptyBoard = (): BoardData => ({
+  columns: sampleBoard.columns.map((column) => ({ ...column, cardIds: [] })),
+  cards: {},
+});
+
+// Stubs global fetch with a fake backend that keeps boards in memory.
+// The password of every account is "password"; the username "taken" is taken.
 export const mockApi = ({
   signedIn = true,
   chatStatus = 200,
   chatResponse = { reply: "Hello from the AI", board: null },
+  extraBoards = [],
 }: MockApiOptions = {}) => {
+  let nextId = 1;
+  const boards = new Map<number, { name: string; data: BoardData }>();
+  const addBoard = (name: string, data: BoardData) => {
+    const id = nextId++;
+    boards.set(id, { name, data });
+    return summary(id);
+  };
+  const summary = (id: number): BoardSummary => {
+    const { name, data } = boards.get(id)!;
+    return {
+      id,
+      name,
+      cardCount: Object.keys(data.cards).length,
+      updatedAt: "2026-01-01T00:00:00+00:00",
+    };
+  };
+  addBoard("My Board", structuredClone(sampleBoard));
+  extraBoards.forEach((name) => addBoard(name, emptyBoard()));
+
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(init.body as string) : undefined;
+
     if (url === "/api/me") {
       return signedIn
-        ? jsonResponse(200, { username: "user" })
+        ? jsonResponse(200, { id: 1, username: "user" })
         : jsonResponse(401, {});
     }
     if (url === "/api/login") {
-      const { password } = JSON.parse(init?.body as string);
-      return password === "password"
-        ? jsonResponse(200, { username: "user" })
+      return body.password === "password"
+        ? jsonResponse(200, { id: 1, username: body.username })
         : jsonResponse(401, {});
     }
-    if (url === "/api/board" && method === "GET") {
-      return jsonResponse(200, structuredClone(sampleBoard));
+    if (url === "/api/register") {
+      if (body.username === "taken") return jsonResponse(409, {});
+      if (body.password.length < 8) return jsonResponse(422, {});
+      return jsonResponse(201, { id: 2, username: body.username });
     }
-    if (url === "/api/board" && method === "PUT") {
-      return jsonResponse(200, JSON.parse(init?.body as string));
+    if (url === "/api/account/password") {
+      return body.currentPassword === "password"
+        ? jsonResponse(200, { ok: true })
+        : jsonResponse(403, {});
     }
-    if (url === "/api/chat") {
-      return jsonResponse(chatStatus, chatResponse);
+    if (url === "/api/account/delete") {
+      return body.password === "password"
+        ? jsonResponse(200, { ok: true })
+        : jsonResponse(403, {});
+    }
+    if (url === "/api/boards") {
+      if (method === "POST") return jsonResponse(201, addBoard(body.name, emptyBoard()));
+      return jsonResponse(200, [...boards.keys()].map(summary));
+    }
+    const match = url.match(/^\/api\/boards\/(\d+)(\/chat)?$/);
+    if (match) {
+      const id = Number(match[1]);
+      const board = boards.get(id);
+      if (!board) return jsonResponse(404, {});
+      if (match[2]) return jsonResponse(chatStatus, chatResponse);
+      if (method === "GET") return jsonResponse(200, structuredClone(board.data));
+      if (method === "PUT") {
+        board.data = body;
+        return jsonResponse(200, body);
+      }
+      if (method === "PATCH") {
+        board.name = body.name;
+        return jsonResponse(200, summary(id));
+      }
+      if (method === "DELETE") {
+        boards.delete(id);
+        return jsonResponse(204, null);
+      }
     }
     return jsonResponse(200, { ok: true });
   });
   vi.stubGlobal("fetch", fetchMock);
 
+  const callsTo = (pattern: RegExp, method?: string) =>
+    fetchMock.mock.calls.filter(
+      ([url, init]) => pattern.test(url) && (!method || init?.method === method)
+    );
+
+  // Every board sent with PUT /api/boards/<id>, in order
   const savedBoards = (): BoardData[] =>
-    fetchMock.mock.calls
-      .filter(([url, init]) => url === "/api/board" && init?.method === "PUT")
-      .map(([, init]) => JSON.parse(init?.body as string));
+    callsTo(/^\/api\/boards\/\d+$/, "PUT").map(([, init]) =>
+      JSON.parse(init?.body as string)
+    );
 
   const chatRequests = () =>
-    fetchMock.mock.calls
-      .filter(([url]) => url === "/api/chat")
-      .map(([, init]) => JSON.parse(init?.body as string));
+    callsTo(/\/chat$/).map(([url, init]) => ({
+      url,
+      ...JSON.parse(init?.body as string),
+    }));
 
-  return { fetchMock, savedBoards, chatRequests };
+  return { fetchMock, boards, callsTo, savedBoards, chatRequests };
 };

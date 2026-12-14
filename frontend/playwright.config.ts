@@ -1,10 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Runs against the Docker container started by scripts/start.*
-// One worker: all tests share the same user's board.
+// Each test signs up its own user (tests/helpers.ts), so tests run in parallel.
 export default defineConfig({
   testDir: "./tests",
-  workers: 1,
   timeout: 60_000,
   expect: {
     timeout: 10_000,

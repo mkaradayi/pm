@@ -1,6 +1,6 @@
 from app.models import BoardData
 
-# Every user's board starts as this. frontend/src/test/board.ts keeps an identical copy.
+# A user's first board. New boards start as EMPTY_BOARD. frontend/src/test/board.ts keeps an identical copy.
 DEFAULT_BOARD = BoardData.model_validate(
     {
         "columns": [
@@ -57,4 +57,12 @@ DEFAULT_BOARD = BoardData.model_validate(
             },
         },
     }
+)
+
+# Same columns as DEFAULT_BOARD, no cards
+EMPTY_BOARD = BoardData(
+    columns=[
+        column.model_copy(update={"cardIds": []}) for column in DEFAULT_BOARD.columns
+    ],
+    cards={},
 )

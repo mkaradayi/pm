@@ -1,21 +1,22 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signIn, signInToBoard } from "./helpers";
+import type { Page } from "@playwright/test";
+import { boardHeading, expect, PASSWORD, signIn, test } from "./helpers";
 
-test.beforeEach(async ({ page }) => {
-  await signInToBoard(page);
+// Every test runs as a fresh user (see the `username` fixture)
+test.beforeEach(async ({ username }) => {
+  expect(username).toBeTruthy();
 });
 
 // Start waiting before the action so a fast save is not missed
 const waitForSave = (page: Page) =>
   page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/board") &&
+      /\/api\/boards\/\d+$/.test(response.url()) &&
       response.request().method() === "PUT" &&
       response.ok()
   );
 
 test("loads the kanban board", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
+  await expect(boardHeading(page)).toBeVisible();
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
 });
 
@@ -109,14 +110,14 @@ test("moves a card between columns and keeps it after reload", async ({ page }) 
   ).toHaveCount(0);
 });
 
-test("shows the same board after logging out and back in", async ({ page }) => {
+test("shows the same board after logging out and back in", async ({ page, username }) => {
   const title = page.getByTestId("column-col-done").getByLabel("Column title");
   const saved = waitForSave(page);
   await title.fill("Shipped");
   await saved;
 
   await page.getByRole("button", { name: /log out/i }).click();
-  await signIn(page);
+  await signIn(page, username, PASSWORD);
   await expect(
     page.getByTestId("column-col-done").getByLabel("Column title")
   ).toHaveValue("Shipped");

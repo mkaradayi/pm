@@ -7,6 +7,7 @@ from app import db
 from app.ai import board_chat
 from app.auth import CurrentUser
 from app.models import BoardData
+from app.routes.boards import get_board_or_404
 
 router = APIRouter()
 
@@ -26,10 +27,11 @@ class ChatResponse(BaseModel):
     board: BoardData | None
 
 
-@router.post("/chat")
-def chat(request: ChatRequest, username: CurrentUser) -> ChatResponse:
+@router.post("/boards/{board_id}/chat")
+def chat(board_id: int, request: ChatRequest, user: CurrentUser) -> ChatResponse:
+    current = get_board_or_404(user.id, board_id)
     history = [m.model_dump() for m in request.history]
-    reply, board = board_chat.respond(db.get_board(username), history, request.message)
+    reply, board = board_chat.respond(current, history, request.message)
     if board is not None:
-        db.save_board(username, board)
+        db.save_board(user.id, board_id, board)
     return ChatResponse(reply=reply, board=board)

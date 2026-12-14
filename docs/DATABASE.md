@@ -5,24 +5,38 @@ SQLite, accessed with Python's built-in `sqlite3` module. One file, created auto
 - Path: `PM_DB_PATH` env var, default `data/pm.db` (relative to the backend working directory, so `/app/data/pm.db` in the container).
 - In Docker, `/app/data` is the `pm-data` named volume, so data survives container restarts and rebuilds.
 
-## Schema
+## Schema (version 1)
+
+The version is stored in `PRAGMA user_version`. Foreign keys are enabled on every connection.
 
 ```sql
-CREATE TABLE IF NOT EXISTS users (
-    id       INTEGER PRIMARY KEY,
-    username TEXT NOT NULL UNIQUE
+CREATE TABLE users (
+    id            INTEGER PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,   -- scrypt$<salt hex>$<hash hex>
+    created_at    TEXT NOT NULL    -- ISO 8601 UTC
 );
 
-CREATE TABLE IF NOT EXISTS boards (
-    id      INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
-    data    TEXT NOT NULL  -- board JSON, see below
+CREATE TABLE sessions (
+    token      TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL       -- 30 days after sign in
 );
+
+CREATE TABLE boards (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    data       TEXT NOT NULL,      -- board JSON, see below
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX boards_user_id ON boards(user_id);
 ```
 
-- `users` supports multiple users for the future. No password column: for the MVP the only credentials are the hardcoded `user` / `password`.
-- `boards.user_id` is `UNIQUE`: one board per user for the MVP. Dropping the constraint later allows multiple boards.
-- Sessions are not stored in the database (in-memory on the backend, see `backend/app/auth.py`).
+- Usernames are unique ignoring case. Passwords are hashed with `hashlib.scrypt` (n=2^14, r=8, p=1, 16-byte random salt).
+- Sessions survive server restarts. Expired sessions are deleted when someone signs in.
+- A user has any number of boards (at least one through the API). Deleting a user deletes their boards and sessions.
 
 ## Board JSON
 
@@ -54,12 +68,16 @@ The backend validates the shape with Pydantic models (`Card`, `Column`, `BoardDa
 
 ## Why a JSON blob
 
-- The board is always read and written as a whole: the frontend saves the full board, and the AI receives and returns the full board.
-- One small board per user, so there is no need to query individual cards.
-- Keeps the backend to two queries: read board, replace board.
+- A board is always read and written as a whole: the frontend saves the full board, and the AI receives the full board.
+- Boards are small, so there is no need to query individual cards.
+- Board names live in their own column so the board list does not need to change the JSON.
 
 ## Lifecycle
 
-1. On startup, the backend creates the database file and tables if missing, and inserts the `user` row if missing.
-2. `GET /api/board`: looks up the signed-in user's board; if there is none, inserts the default seed board (5 columns, 8 cards, moved from the frontend's `initialData`) and returns it.
-3. `PUT /api/board`: validates the body and replaces `boards.data` for the signed-in user.
+1. On startup, the backend creates the database file and tables if missing (or migrates a version 0 database, see below) and makes sure the seed user `user` / `password` exists.
+2. `GET /api/boards`: lists the user's boards; a user without boards gets "My Board" with the default seed board (5 columns, 8 cards).
+3. `POST /api/boards` creates a board with the 5 fixed columns and no cards. `PUT /api/boards/{id}` validates and replaces `data`; `PATCH` renames; `DELETE` removes (not the last one).
+
+## Migrations
+
+- Version 0 (Parts 5-10): `users(id, username)`, `boards(id, user_id UNIQUE, data)`, sessions in memory. On startup the tables are renamed, the version 1 tables created, rows copied (boards are named "My Board", passwords empty) and the old tables dropped, in one transaction. The seed user's empty password hash is then set; other version 0 users could not sign in before either, so they keep an empty hash (no login).

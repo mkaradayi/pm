@@ -16,3 +16,15 @@ class Column(BaseModel):
 class BoardData(BaseModel):
     columns: list[Column]
     cards: dict[str, Card]
+
+
+class BoardSummary(BaseModel):
+    id: int
+    name: str
+    cardCount: int
+    updatedAt: str
+
+
+class User(BaseModel):
+    id: int
+    username: str

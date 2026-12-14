@@ -1,22 +1,49 @@
 import os
 import sqlite3
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app.auth import USERNAME
-from app.models import BoardData
-from app.seed import DEFAULT_BOARD
+from app.models import BoardData, BoardSummary, User
+from app.seed import DEFAULT_BOARD, EMPTY_BOARD
+
+SCHEMA_VERSION = 1
+SESSION_LIFETIME = timedelta(days=30)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
-    id       INTEGER PRIMARY KEY,
-    username TEXT NOT NULL UNIQUE
+    id            INTEGER PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token      TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS boards (
-    id      INTEGER PRIMARY KEY,
-    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
-    data    TEXT NOT NULL
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    data       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS boards_user_id ON boards(user_id);
+"""
+
+# Version 0 (Parts 5-10): users(id, username), boards(id, user_id UNIQUE, data), no sessions
+MIGRATE_V0 = """
+ALTER TABLE users RENAME TO users_v0;
+ALTER TABLE boards RENAME TO boards_v0;
+{schema}
+INSERT INTO users (id, username, password_hash, created_at)
+    SELECT id, username, '', '{now}' FROM users_v0;
+INSERT INTO boards (user_id, name, data, created_at, updated_at)
+    SELECT user_id, 'My Board', data, '{now}', '{now}' FROM boards_v0;
+DROP TABLE boards_v0;
+DROP TABLE users_v0;
 """
 
 
@@ -24,9 +51,15 @@ def db_path() -> Path:
     return Path(os.environ.get("PM_DB_PATH", "data/pm.db"))
 
 
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
 @contextmanager
 def connect():
     conn = sqlite3.connect(db_path())
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         with conn:  # commits on success, rolls back on error
             yield conn
@@ -34,39 +67,198 @@ def connect():
         conn.close()
 
 
-def init_db():
+def init_db(seed_username: str, seed_password_hash: str):
+    """Creates or migrates the schema and makes sure the seed user exists."""
     db_path().parent.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
-        conn.executescript(SCHEMA)
-        conn.execute("INSERT OR IGNORE INTO users (username) VALUES (?)", (USERNAME,))
-
-
-def get_user_id(conn: sqlite3.Connection, username: str) -> int:
-    return conn.execute(
-        "SELECT id FROM users WHERE username = ?", (username,)
-    ).fetchone()[0]
-
-
-def get_board(username: str) -> BoardData:
-    with connect() as conn:
-        user_id = get_user_id(conn, username)
-        row = conn.execute(
-            "SELECT data FROM boards WHERE user_id = ?", (user_id,)
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        has_tables = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'users'"
         ).fetchone()
-        if row:
-            return BoardData.model_validate_json(row[0])
+        if version == 0 and has_tables:
+            # executescript commits first; the copy runs in one transaction
+            conn.executescript(
+                f"BEGIN;{MIGRATE_V0.format(schema=SCHEMA, now=now())}COMMIT;"
+            )
+        else:
+            conn.executescript(SCHEMA)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        # Seed user, and fill in its password if it was migrated without one
         conn.execute(
-            "INSERT INTO boards (user_id, data) VALUES (?, ?)",
-            (user_id, DEFAULT_BOARD.model_dump_json()),
+            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash "
+            "WHERE users.password_hash = ''",
+            (seed_username, seed_password_hash, now()),
         )
-        return DEFAULT_BOARD
 
 
-def save_board(username: str, board: BoardData):
+# Users
+
+
+def to_user(row: sqlite3.Row | None) -> User | None:
+    return User(id=row["id"], username=row["username"]) if row else None
+
+
+def create_user(username: str, password_hash: str) -> User | None:
+    """Returns None if the username is taken (case-insensitive)."""
     with connect() as conn:
-        user_id = get_user_id(conn, username)
+        try:
+            cursor = conn.execute(
+                "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                (username, password_hash, now()),
+            )
+        except sqlite3.IntegrityError:
+            return None
+        return User(id=cursor.lastrowid, username=username)
+
+
+def get_password_hash(username: str) -> tuple[User, str] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id, username, password_hash FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+    return (to_user(row), row["password_hash"]) if row else None
+
+
+def get_user_password_hash(user_id: int) -> str:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT password_hash FROM users WHERE id = ?", (user_id,)
+        ).fetchone()[0]
+
+
+def set_password_hash(user_id: int, password_hash: str):
+    with connect() as conn:
         conn.execute(
-            "INSERT INTO boards (user_id, data) VALUES (?, ?) "
-            "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data",
-            (user_id, board.model_dump_json()),
+            "UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id)
         )
+
+
+def delete_user(user_id: int):
+    with connect() as conn:
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+
+# Sessions
+
+
+def create_session(token: str, user_id: int):
+    expires_at = (datetime.now(UTC) + SESSION_LIFETIME).isoformat(timespec="seconds")
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
+        conn.execute(
+            "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)",
+            (token, user_id, expires_at),
+        )
+
+
+def get_session_user(token: str) -> User | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT users.id, users.username FROM sessions "
+            "JOIN users ON users.id = sessions.user_id "
+            "WHERE token = ? AND expires_at > ?",
+            (token, now()),
+        ).fetchone()
+    return to_user(row)
+
+
+def delete_session(token: str):
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+
+def delete_other_sessions(user_id: int, keep_token: str):
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token != ?",
+            (user_id, keep_token),
+        )
+
+
+# Boards
+
+
+def to_summary(row: sqlite3.Row) -> BoardSummary:
+    data = BoardData.model_validate_json(row["data"])
+    return BoardSummary(
+        id=row["id"],
+        name=row["name"],
+        cardCount=len(data.cards),
+        updatedAt=row["updated_at"],
+    )
+
+
+def list_boards(user_id: int) -> list[BoardSummary]:
+    """The user's boards, oldest first. A user without boards gets the seed board."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, data, updated_at FROM boards WHERE user_id = ? ORDER BY id",
+            (user_id,),
+        ).fetchall()
+    if not rows:
+        return [create_board(user_id, "My Board", DEFAULT_BOARD)]
+    return [to_summary(row) for row in rows]
+
+
+def create_board(
+    user_id: int, name: str, board: BoardData = EMPTY_BOARD
+) -> BoardSummary:
+    with connect() as conn:
+        cursor = conn.execute(
+            "INSERT INTO boards (user_id, name, data, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (user_id, name, board.model_dump_json(), now(), now()),
+        )
+        row = conn.execute(
+            "SELECT id, name, data, updated_at FROM boards WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+    return to_summary(row)
+
+
+def get_board(user_id: int, board_id: int) -> BoardData | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT data FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+        ).fetchone()
+    return BoardData.model_validate_json(row["data"]) if row else None
+
+
+def save_board(user_id: int, board_id: int, board: BoardData) -> bool:
+    """Returns False if the user has no such board."""
+    with connect() as conn:
+        cursor = conn.execute(
+            "UPDATE boards SET data = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+            (board.model_dump_json(), now(), board_id, user_id),
+        )
+    return cursor.rowcount == 1
+
+
+def rename_board(user_id: int, board_id: int, name: str) -> BoardSummary | None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE boards SET name = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+            (name, now(), board_id, user_id),
+        )
+        row = conn.execute(
+            "SELECT id, name, data, updated_at FROM boards WHERE id = ? AND user_id = ?",
+            (board_id, user_id),
+        ).fetchone()
+    return to_summary(row) if row else None
+
+
+def count_boards(user_id: int) -> int:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT COUNT(*) FROM boards WHERE user_id = ?", (user_id,)
+        ).fetchone()[0]
+
+
+def delete_board(user_id: int, board_id: int) -> bool:
+    with connect() as conn:
+        cursor = conn.execute(
+            "DELETE FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+        )
+    return cursor.rowcount == 1

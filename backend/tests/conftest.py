@@ -19,5 +19,19 @@ def client():
 
 @pytest.fixture
 def auth_client(client):
+    """Signed in as the seed user."""
     client.post("/api/login", json={"username": "user", "password": "password"})
     return client
+
+
+@pytest.fixture
+def board_url(auth_client):
+    """URL of the seed user's first board (the seeded default board)."""
+    board_id = auth_client.get("/api/boards").json()[0]["id"]
+    return f"/api/boards/{board_id}"
+
+
+def register(client, username="alice", password="secret-pass"):
+    return client.post(
+        "/api/register", json={"username": username, "password": password}
+    )

@@ -22,9 +22,9 @@ def test_two_plus_two():
     assert "4" in reply
 
 
-def test_chat_adds_card(auth_client):
+def test_chat_adds_card(auth_client, board_url):
     response = auth_client.post(
-        "/api/chat", json={"message": "Add a card called Test to Backlog"}
+        f"{board_url}/chat", json={"message": "Add a card called Test to Backlog"}
     )
     board = response.json()["board"]
     assert board is not None, response.json()
@@ -34,9 +34,9 @@ def test_chat_adds_card(auth_client):
     )
 
 
-def test_chat_moves_card(auth_client):
+def test_chat_moves_card(auth_client, board_url):
     response = auth_client.post(
-        "/api/chat",
+        f"{board_url}/chat",
         json={"message": "Move the card Align roadmap themes to Review"},
     )
     board = response.json()["board"]

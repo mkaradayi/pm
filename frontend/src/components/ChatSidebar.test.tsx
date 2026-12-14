@@ -6,7 +6,7 @@ import { sampleBoard } from "@/test/board";
 
 const renderBoard = async (options?: Parameters<typeof mockApi>[0]) => {
   const api = mockApi(options);
-  render(<KanbanBoard onLogout={() => {}} />);
+  render(<KanbanBoard boardId={1} name="My Board" />);
   await screen.findAllByTestId(/column-/i);
   return api;
 };
@@ -41,8 +41,9 @@ describe("ChatSidebar", () => {
     await send("Second");
     await within(chat).findByText("Second");
     expect(chatRequests()).toEqual([
-      { message: "Hi there", history: [] },
+      { url: "/api/boards/1/chat", message: "Hi there", history: [] },
       {
+        url: "/api/boards/1/chat",
         message: "Second",
         history: [
           { role: "user", content: "Hi there" },

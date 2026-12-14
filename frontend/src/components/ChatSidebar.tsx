@@ -7,12 +7,13 @@ import type { BoardData } from "@/lib/kanban";
 import { CloseIcon, SendIcon, SparklesIcon } from "@/components/icons";
 
 type ChatSidebarProps = {
+  boardId: number;
   isOpen: boolean;
   onClose: () => void;
   onBoardChange: (board: BoardData) => void;
 };
 
-export const ChatSidebar = ({ isOpen, onClose, onBoardChange }: ChatSidebarProps) => {
+export const ChatSidebar = ({ boardId, isOpen, onClose, onBoardChange }: ChatSidebarProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -36,7 +37,7 @@ export const ChatSidebar = ({ isOpen, onClose, onBoardChange }: ChatSidebarProps
     setIsLoading(true);
     setMessages([...messages, { role: "user", content: message }]);
     try {
-      const { reply, board } = await sendChat(message, messages);
+      const { reply, board } = await sendChat(boardId, message, messages);
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       if (board) {
         onBoardChange(board);

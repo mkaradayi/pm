@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KanbanBoard } from "@/components/KanbanBoard";
 import { LoginForm } from "@/components/LoginForm";
+import { Workspace } from "@/components/Workspace";
 import { getMe, logout } from "@/lib/api";
 
 export default function Home() {
@@ -24,5 +24,11 @@ export default function Home() {
   if (username === null) {
     return <LoginForm onLogin={setUsername} />;
   }
-  return <KanbanBoard onLogout={handleLogout} />;
+  return (
+    <Workspace
+      username={username}
+      onLogout={handleLogout}
+      onAccountDeleted={() => setUsername(null)}
+    />
+  );
 }

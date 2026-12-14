@@ -14,15 +14,17 @@ import {
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { LogoutIcon, SparklesIcon } from "@/components/icons";
+import { SparklesIcon } from "@/components/icons";
 import { getBoard, saveBoard } from "@/lib/api";
 import { createId, moveCard, type BoardData } from "@/lib/kanban";
 
 type KanbanBoardProps = {
-  onLogout: () => void;
+  boardId: number;
+  name: string;
 };
 
-export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
+// Render with key={boardId} so switching boards resets the state and chat
+export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -34,8 +36,8 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
   );
 
   useEffect(() => {
-    getBoard().then(setBoard);
-  }, []);
+    getBoard(boardId).then(setBoard);
+  }, [boardId]);
 
   if (!board) {
     return (
@@ -47,7 +49,7 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
 
   const update = (next: BoardData) => {
     setBoard(next);
-    saveBoard(next);
+    saveBoard(boardId, next);
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -119,14 +121,14 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
   const cardCount = Object.keys(board.cards).length;
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-full min-w-0 flex-1 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--stroke)] bg-white/80 px-6 py-4 backdrop-blur">
           <div className="flex items-center gap-4">
             <span className="h-9 w-1.5 rounded-full bg-[var(--accent-yellow)]" />
             <div>
               <h1 className="font-display text-2xl font-semibold leading-tight text-[var(--navy-dark)]">
-                Kanban Studio
+                {name}
               </h1>
               <p className="text-xs text-[var(--gray-text)]">
                 {cardCount} cards across {board.columns.length} columns
@@ -144,14 +146,6 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
                 AI Assistant
               </button>
             )}
-            <button
-              type="button"
-              onClick={onLogout}
-              className="flex items-center gap-2 rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
-            >
-              <LogoutIcon className="h-4 w-4" />
-              Log out
-            </button>
           </div>
         </header>
 
@@ -186,6 +180,7 @@ export const KanbanBoard = ({ onLogout }: KanbanBoardProps) => {
 
       {/* The backend already saved boards changed by the AI */}
       <ChatSidebar
+        boardId={boardId}
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
         onBoardChange={setBoard}

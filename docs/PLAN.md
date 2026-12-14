@@ -6,7 +6,7 @@ Each part ends with its tests passing and the success criteria met. Check off su
 
 - Single Docker container: multi-stage build (Node builds the Next.js static export, Python image runs FastAPI with uv). FastAPI serves the static site at `/` and the API under `/api`.
 - App served at http://localhost:8000.
-- Auth: hardcoded `user` / `password`. `POST /api/login` sets an httpOnly `session` cookie (random token kept in an in-memory dict on the backend; restarting the server logs users out). All `/api/board` and `/api/chat` routes require the cookie.
+- Auth (Parts 4-10): hardcoded `user` / `password` with in-memory sessions. Since Part 11: user accounts with hashed passwords and sessions in SQLite; `user` / `password` is seeded.
 - Database: SQLite, path from `PM_DB_PATH` (default `data/pm.db`, i.e. `/app/data/pm.db` in the container), persisted with the `pm-data` Docker named volume. Tables `users` and `boards`; the board is stored as a JSON blob in the `BoardData` shape from `frontend/src/lib/kanban.ts`. Created automatically if missing. See `docs/DATABASE.md`.
 - The default seed board lives in the backend (`DEFAULT_BOARD` in `backend/app/seed.py`); the frontend keeps an identical copy only as a test fixture (`frontend/src/test/board.ts`).
 - Board API replaces the whole board on save (`PUT /api/board`). No per-card endpoints. The frontend saves after every change and queues saves so they reach the server in order (last change wins).
@@ -163,6 +163,43 @@ Implementation notes:
 - [x] Backend tests use the shared `client` fixture; `ruff format` applied
 
 Success criteria: no behavior change. The OpenAPI schema is identical before and after, and all backend, unit and e2e tests pass. Paths in Parts 2 to 10 above refer to the layout before this refactor.
+
+## Part 11: User management
+
+- [x] Schema version 1 (`PRAGMA user_version`): `users` gets `password_hash` and `created_at`, usernames are unique case-insensitively; new `sessions` table; `boards` loses `UNIQUE(user_id)` and gains `name`, `created_at`, `updated_at`. Foreign keys with `ON DELETE CASCADE`
+- [x] Migration from version 0 (Parts 5-10) keeps users and boards (each board becomes "My Board"); the seed user's empty password hash is filled in on startup
+- [x] Passwords hashed with stdlib `hashlib.scrypt` (random salt, `scrypt$<salt>$<hash>`), no new package
+- [x] Sessions stored in SQLite (30 day lifetime, cookie `max_age` matches), so restarting the server no longer signs users out; expired sessions are purged when a new one is created
+- [x] `POST /api/register` (username 3-32 of `A-Za-z0-9_.-`, password 8-128 chars; 409 if taken; signs in), `POST /api/account/password` (403 on wrong current password; signs out the user's other sessions), `POST /api/account/delete` (password confirmed; deletes the user, boards and sessions)
+- [x] The seed `user` / `password` account still exists
+- [x] Frontend: the login form toggles to "Create account"; an Account dialog (from the sidebar) changes the password and deletes the account
+- [x] Backend tests: registration, validation, duplicate (case-insensitive) usernames, change password (other sessions signed out), delete account (cascade, username reusable), session survives restart, expired session, hashing, v0 migration
+- [x] Unit tests: sign up, taken username, account dialog (change password, wrong password, delete, close)
+- [x] E2E tests: sign up / out / in, taken username, change password, delete account
+
+## Part 12: Multiple boards
+
+- [x] API: `GET /api/boards` (summaries `{id, name, cardCount, updatedAt}`; a user without boards gets the seeded "My Board"), `POST /api/boards` (`{name}`, 1-60 chars; new boards have the 5 fixed columns and no cards), `GET`/`PUT`/`PATCH` (rename)/`DELETE /api/boards/{id}`; 404 for other users' boards; deleting the only board returns 409
+- [x] Chat moved to `POST /api/boards/{id}/chat`; `/api/board` and `/api/chat` removed
+- [x] Frontend: `Workspace` (boards sidebar + selected board + account dialog); `BoardsSidebar` lists, creates, renames (inline, Enter/Escape) and deletes (with `confirm`) boards; the last opened board is remembered in `localStorage`; the sidebar becomes an overlay with a menu button below `md`
+- [x] `KanbanBoard` takes `boardId` and `name` and is keyed by board id, so switching boards resets its state and chat history
+- [x] Backend tests: CRUD, validation, 404/409, per-user isolation, chat changes only its board
+- [x] Unit tests: `Workspace` (list, switch, remember, create, cancel, rename, delete/confirm, only board, chat per board, mobile menu); the fake backend in `src/test/api.ts` is now stateful
+- [x] E2E: every test signs up its own throwaway user (`username` fixture in `tests/helpers.ts`, deleted afterwards), so e2e no longer overwrites the `user` board and runs in parallel. New `boards.spec.ts` and `account.spec.ts`
+
+Success criteria: users can sign up, manage their account, and keep several boards; all backend (`uv run pytest`), unit (`npm run test:unit`) and e2e (`npm run test:e2e`) tests pass.
+
+Implementation notes:
+- Verified on the real `pm-data` volume: the version 0 database migrated on startup and kept the `user` board (backup taken first).
+- Next.js renders an empty `role="alert"` route announcer, so e2e tests filter alerts by text.
+- `npm run test:unit -- --coverage` reports coverage for `src/` (about 91% of lines after this Part).
+
+## Roadmap (next Parts)
+
+- Part 13: Richer cards: priority, due date and labels on cards, a card detail editor, and AI operations for the new fields
+- Part 14: Search and filter cards on a board (text, priority, label, overdue)
+- Part 15: Board overview: a dashboard of all boards with card counts per column and overdue cards
+- Backend coverage reporting needs `pytest-cov` (new package, needs approval)
 
 ## Open items
 

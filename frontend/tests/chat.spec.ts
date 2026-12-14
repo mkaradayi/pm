@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { signInToBoard } from "./helpers";
+import { expect, test } from "./helpers";
 
 // The container gets the key from the project .env; skip without it
 const envPath = join(__dirname, "../../.env");
@@ -10,8 +9,8 @@ const hasKey =
 
 test.skip(!hasKey, "OPENROUTER_API_KEY not set in .env");
 
-test("the AI adds a card through the chat sidebar", async ({ page }) => {
-  await signInToBoard(page);
+test("the AI adds a card through the chat sidebar", async ({ page, username }) => {
+  expect(username).toBeTruthy();
   await page.getByRole("button", { name: /ai assistant/i }).click();
   await page.getByLabel("Message").fill('Add a card called "E2E chat card" to Backlog');
   await page.getByRole("button", { name: /send/i }).click();

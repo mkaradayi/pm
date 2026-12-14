@@ -1,5 +1,12 @@
 import type { BoardData } from "@/lib/kanban";
 
+export type BoardSummary = {
+  id: number;
+  name: string;
+  cardCount: number;
+  updatedAt: string;
+};
+
 const sendJson = (method: string, url: string, body?: unknown) =>
   fetch(url, {
     method,
@@ -9,20 +16,14 @@ const sendJson = (method: string, url: string, body?: unknown) =>
 
 const postJson = (url: string, body?: unknown) => sendJson("POST", url, body);
 
-export const getBoard = async (): Promise<BoardData> => {
-  const response = await fetch("/api/board");
+const json = async <T>(response: Response): Promise<T> => {
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}`);
+  }
   return response.json();
 };
 
-// Saves run one after another so the last change always wins on the server
-let lastSave: Promise<unknown> = Promise.resolve();
-
-export const saveBoard = (board: BoardData) => {
-  lastSave = lastSave
-    .catch(() => undefined)
-    .then(() => sendJson("PUT", "/api/board", board));
-  return lastSave;
-};
+// Auth and account
 
 export const getMe = async (): Promise<string | null> => {
   const response = await fetch("/api/me");
@@ -37,23 +38,90 @@ export const login = async (username: string, password: string) => {
   return response.ok;
 };
 
+// Returns an error message, or null when the account was created (and signed in)
+export const register = async (
+  username: string,
+  password: string
+): Promise<string | null> => {
+  const response = await postJson("/api/register", { username, password });
+  if (response.ok) {
+    return null;
+  }
+  if (response.status === 409) {
+    return "That username is already taken.";
+  }
+  return "Username must be 3-32 letters, digits, '.', '_' or '-', and the password at least 8 characters.";
+};
+
 export const logout = async () => {
   await postJson("/api/logout");
 };
+
+// Returns an error message, or null on success
+export const changePassword = async (
+  currentPassword: string,
+  newPassword: string
+): Promise<string | null> => {
+  const response = await postJson("/api/account/password", {
+    currentPassword,
+    newPassword,
+  });
+  if (response.ok) {
+    return null;
+  }
+  return response.status === 403
+    ? "Current password is wrong."
+    : "The new password must be at least 8 characters.";
+};
+
+export const deleteAccount = async (password: string): Promise<boolean> => {
+  const response = await postJson("/api/account/delete", { password });
+  return response.ok;
+};
+
+// Boards
+
+export const listBoards = async (): Promise<BoardSummary[]> =>
+  json(await fetch("/api/boards"));
+
+export const createBoard = async (name: string): Promise<BoardSummary> =>
+  json(await postJson("/api/boards", { name }));
+
+export const renameBoard = async (id: number, name: string): Promise<BoardSummary> =>
+  json(await sendJson("PATCH", `/api/boards/${id}`, { name }));
+
+export const deleteBoard = async (id: number) => {
+  const response = await sendJson("DELETE", `/api/boards/${id}`);
+  if (!response.ok) {
+    throw new Error(`Delete failed with status ${response.status}`);
+  }
+};
+
+export const getBoard = async (id: number): Promise<BoardData> =>
+  json(await fetch(`/api/boards/${id}`));
+
+// Saves run one after another so the last change always wins on the server
+let lastSave: Promise<unknown> = Promise.resolve();
+
+export const saveBoard = (id: number, board: BoardData) => {
+  lastSave = lastSave
+    .catch(() => undefined)
+    .then(() => sendJson("PUT", `/api/boards/${id}`, board));
+  return lastSave;
+};
+
+// AI chat
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 export type ChatResponse = { reply: string; board: BoardData | null };
 
 export const sendChat = async (
+  boardId: number,
   message: string,
   history: ChatMessage[]
 ): Promise<ChatResponse> => {
   // Let pending saves land first so the AI sees the latest board
   await lastSave.catch(() => undefined);
-  const response = await postJson("/api/chat", { message, history });
-  if (!response.ok) {
-    throw new Error(`Chat failed with status ${response.status}`);
-  }
-  return response.json();
+  return json(await postJson(`/api/boards/${boardId}/chat`, { message, history }));
 };
