@@ -13,11 +13,12 @@ import {
 } from "@dnd-kit/core";
 import { CardDialog } from "@/components/CardDialog";
 import { ChatSidebar } from "@/components/ChatSidebar";
+import { HistoryDialog } from "@/components/HistoryDialog";
 import { FilterBar } from "@/components/FilterBar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { SparklesIcon } from "@/components/icons";
-import { getBoard, saveBoard } from "@/lib/api";
+import { HistoryIcon, SparklesIcon } from "@/components/icons";
+import { getBoard, restoreRevision, saveBoard } from "@/lib/api";
 import {
   boardLabels,
   createId,
@@ -43,6 +44,9 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [filter, setFilter] = useState(EMPTY_FILTER);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  // The revision that undoes the AI's last change, until the board is edited by hand
+  const [undoRevisionId, setUndoRevisionId] = useState<number | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const sensors = useSensors(
@@ -65,7 +69,28 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
 
   const update = (next: BoardData) => {
     setBoard(next);
+    setUndoRevisionId(null);
     saveBoard(boardId, next);
+  };
+
+  // The backend already saved boards changed by the AI or restored
+  const handleAIChange = (next: BoardData, undoId: number | null) => {
+    setBoard(next);
+    setUndoRevisionId(undoId);
+  };
+
+  const handleUndo = async () => {
+    if (undoRevisionId === null) {
+      return;
+    }
+    setUndoRevisionId(null);
+    setBoard(await restoreRevision(boardId, undoRevisionId));
+  };
+
+  const handleRestored = (restored: BoardData) => {
+    setIsHistoryOpen(false);
+    setUndoRevisionId(null);
+    setBoard(restored);
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -162,6 +187,14 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <FilterBar filter={filter} labels={boardLabels(board)} onChange={setFilter} />
+            <button
+              type="button"
+              onClick={() => setIsHistoryOpen(true)}
+              className="flex items-center gap-2 rounded-full border border-[var(--stroke-strong)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
+            >
+              <HistoryIcon className="h-4 w-4" />
+              History
+            </button>
             {!isChatOpen && (
               <button
                 type="button"
@@ -213,12 +246,21 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
         />
       )}
 
-      {/* The backend already saved boards changed by the AI */}
+      {isHistoryOpen && (
+        <HistoryDialog
+          boardId={boardId}
+          onRestored={handleRestored}
+          onClose={() => setIsHistoryOpen(false)}
+        />
+      )}
+
       <ChatSidebar
         boardId={boardId}
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
-        onBoardChange={setBoard}
+        onBoardChange={handleAIChange}
+        canUndo={undoRevisionId !== null}
+        onUndo={handleUndo}
       />
     </div>
   );

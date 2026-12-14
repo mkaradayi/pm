@@ -110,6 +110,29 @@ export const saveBoard = (id: number, board: BoardData) => {
   return lastSave;
 };
 
+// Board history
+
+export type RevisionSummary = {
+  id: number;
+  source: "create" | "user" | "ai" | "restore";
+  createdAt: string;
+  cardCount: number;
+};
+
+export const listRevisions = async (boardId: number): Promise<RevisionSummary[]> => {
+  // Include the latest edits
+  await lastSave.catch(() => undefined);
+  return json(await fetch(`/api/boards/${boardId}/revisions`));
+};
+
+export const restoreRevision = async (
+  boardId: number,
+  revisionId: number
+): Promise<BoardData> => {
+  await lastSave.catch(() => undefined);
+  return json(await postJson(`/api/boards/${boardId}/revisions/${revisionId}/restore`));
+};
+
 // Overview of all boards
 
 export type BoardOverview = {
@@ -140,7 +163,12 @@ export const getOverview = async (): Promise<Overview> =>
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export type ChatResponse = { reply: string; board: BoardData | null };
+// undoRevisionId: restoring it undoes the AI's change (null when nothing changed)
+export type ChatResponse = {
+  reply: string;
+  board: BoardData | null;
+  undoRevisionId: number | null;
+};
 
 export const sendChat = async (
   boardId: number,

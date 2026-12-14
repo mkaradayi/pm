@@ -55,7 +55,7 @@ describe("ChatSidebar", () => {
 
   it("renders markdown in AI replies", async () => {
     await renderBoard({
-      chatResponse: { reply: "**Done**\n\n- first\n- second", board: null },
+      chatResponse: { reply: "**Done**\n\n- first\n- second", board: null, undoRevisionId: null },
     });
     await userEvent.click(screen.getByRole("button", { name: /ai assistant/i }));
     await send("Hi");
@@ -71,7 +71,9 @@ describe("ChatSidebar", () => {
   it("updates the board when the reply includes one", async () => {
     const board = structuredClone(sampleBoard);
     board.cards["card-1"].title = "Changed by AI";
-    const { savedBoards } = await renderBoard({ chatResponse: { reply: "Done", board } });
+    const { savedBoards } = await renderBoard({
+      chatResponse: { reply: "Done", board, undoRevisionId: null },
+    });
     await userEvent.click(screen.getByRole("button", { name: /ai assistant/i }));
     await send("Rename the first card");
 
@@ -86,5 +88,52 @@ describe("ChatSidebar", () => {
     await send("Hi");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not reach the ai/i);
+  });
+
+  describe("undo", () => {
+    const aiBoard = () => {
+      const board = structuredClone(sampleBoard);
+      board.cards["card-1"].title = "Changed by AI";
+      return board;
+    };
+
+    it("undoes the AI's change", async () => {
+      const { fetchMock } = await renderBoard({
+        chatResponse: { reply: "Done", board: aiBoard(), undoRevisionId: null },
+      });
+      await userEvent.click(screen.getByRole("button", { name: /ai assistant/i }));
+      await send("Rename the first card");
+      await screen.findByText("Changed by AI");
+
+      await userEvent.click(screen.getByRole("button", { name: /undo ai change/i }));
+      expect(await screen.findByText("Align roadmap themes")).toBeInTheDocument();
+      expect(screen.queryByText("Changed by AI")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /undo ai change/i })).not.toBeInTheDocument();
+      // The fake backend's revision 1 is the board before the AI change
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/boards/1/revisions/1/restore",
+        expect.anything()
+      );
+    });
+
+    it("hides undo once the board is edited by hand", async () => {
+      await renderBoard({
+        chatResponse: { reply: "Done", board: aiBoard(), undoRevisionId: null },
+      });
+      await userEvent.click(screen.getByRole("button", { name: /ai assistant/i }));
+      await send("Rename the first card");
+      await screen.findByRole("button", { name: /undo ai change/i });
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete Gather customer signals" }));
+      expect(screen.queryByRole("button", { name: /undo ai change/i })).not.toBeInTheDocument();
+    });
+
+    it("offers no undo when the AI changed nothing", async () => {
+      await renderBoard();
+      await userEvent.click(screen.getByRole("button", { name: /ai assistant/i }));
+      await send("Hi");
+      await screen.findByText("Hello from the AI");
+      expect(screen.queryByRole("button", { name: /undo ai change/i })).not.toBeInTheDocument();
+    });
   });
 });

@@ -69,7 +69,7 @@ def test_migrates_v0_database(db_path):
             row[0]
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-    assert tables == {"users", "sessions", "boards"}
+    assert tables == {"users", "sessions", "boards", "board_revisions"}
 
 
 def test_migrated_user_without_board_gets_one(db_path):

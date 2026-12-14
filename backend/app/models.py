@@ -37,6 +37,16 @@ class BoardSummary(BaseModel):
     updatedAt: str
 
 
+RevisionSource = Literal["create", "user", "ai", "restore"]
+
+
+class RevisionSummary(BaseModel):
+    id: int
+    source: RevisionSource
+    createdAt: str
+    cardCount: int
+
+
 class User(BaseModel):
     id: int
     username: str

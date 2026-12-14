@@ -5,7 +5,7 @@ from pydantic import BaseModel, StringConstraints
 
 from app import db
 from app.auth import CurrentUser
-from app.models import BoardData, BoardSummary
+from app.models import BoardData, BoardSummary, RevisionSummary
 
 router = APIRouter(prefix="/boards")
 
@@ -46,7 +46,7 @@ def read_board(board_id: int, user: CurrentUser) -> BoardData:
 
 @router.put("/{board_id}")
 def update_board(board_id: int, board: BoardData, user: CurrentUser) -> BoardData:
-    if not db.save_board(user.id, board_id, board):
+    if db.save_board(user.id, board_id, board) is None:
         raise not_found()
     return board
 
@@ -68,3 +68,19 @@ def delete_board(board_id: int, user: CurrentUser):
         raise HTTPException(status_code=409, detail="Cannot delete your only board")
     db.delete_board(user.id, board_id)
     return Response(status_code=204)
+
+
+@router.get("/{board_id}/revisions")
+def list_revisions(board_id: int, user: CurrentUser) -> list[RevisionSummary]:
+    get_board_or_404(user.id, board_id)
+    return db.list_revisions(user.id, board_id)
+
+
+@router.post("/{board_id}/revisions/{revision_id}/restore")
+def restore_revision(board_id: int, revision_id: int, user: CurrentUser) -> BoardData:
+    """Saves the revision's state as the board's current state (a new revision)."""
+    board = db.get_revision(user.id, board_id, revision_id)
+    if board is None:
+        raise HTTPException(status_code=404, detail="Revision not found")
+    db.save_board(user.id, board_id, board, source="restore")
+    return board

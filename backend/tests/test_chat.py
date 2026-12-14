@@ -41,7 +41,7 @@ def test_requires_sign_in(client):
 
 def test_reply_only_leaves_board_untouched(auth_client, board_url, fake_ai):
     response = chat_with_operations(auth_client, board_url, fake_ai)
-    assert response == {"reply": "Done", "board": None}
+    assert response == {"reply": "Done", "board": None, "undoRevisionId": None}
     assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump(mode="json")
 
 
@@ -107,7 +107,11 @@ def test_invalid_operation_not_saved(auth_client, board_url, fake_ai, invalid):
         op("rename_column", column_id="col-backlog", title="Changed"),
         invalid,
     )
-    assert response == {"reply": "Done" + REJECTED_NOTE, "board": None}
+    assert response == {
+        "reply": "Done" + REJECTED_NOTE,
+        "board": None,
+        "undoRevisionId": None,
+    }
     assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump(mode="json")
 
 

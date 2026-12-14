@@ -5,7 +5,7 @@ SQLite, accessed with Python's built-in `sqlite3` module. One file, created auto
 - Path: `PM_DB_PATH` env var, default `data/pm.db` (relative to the backend working directory, so `/app/data/pm.db` in the container).
 - In Docker, `/app/data` is the `pm-data` named volume, so data survives container restarts and rebuilds.
 
-## Schema (version 1)
+## Schema (version 2)
 
 The version is stored in `PRAGMA user_version`. Foreign keys are enabled on every connection.
 
@@ -32,11 +32,21 @@ CREATE TABLE boards (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX boards_user_id ON boards(user_id);
+
+CREATE TABLE board_revisions (
+    id         INTEGER PRIMARY KEY,
+    board_id   INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    data       TEXT NOT NULL,      -- board JSON at that point
+    source     TEXT NOT NULL,      -- create, user, ai or restore
+    created_at TEXT NOT NULL
+);
+CREATE INDEX board_revisions_board_id ON board_revisions(board_id);
 ```
 
 - Usernames are unique ignoring case. Passwords are hashed with `hashlib.scrypt` (n=2^14, r=8, p=1, 16-byte random salt).
 - Sessions survive server restarts. Expired sessions are deleted when someone signs in.
-- A user has any number of boards, and at least one. Deleting a user deletes their boards and sessions.
+- A user has any number of boards, and at least one.
+- Every board has at least one revision. Each save adds one (the latest is the current state); a user save within 10 seconds of a previous user save updates that revision instead. The newest 50 per board are kept. Restoring copies a revision into `boards.data` as a new `restore` revision. Deleting a user deletes their boards and sessions.
 
 ## Board JSON
 
@@ -79,5 +89,7 @@ The backend validates the shape with Pydantic models (`Card`, `Column`, `BoardDa
 3. `POST /api/boards` creates a board with the 5 fixed columns and no cards. `PUT /api/boards/{id}` validates and replaces `data`; `PATCH` renames; `DELETE` removes (not the last one).
 
 ## Migrations
+
+- Version 1 (Parts 11-15) to 2: `board_revisions` is created and every board gets a `create` revision with its current data (backfill in `init_db`).
 
 - Version 0 (Parts 5-10): `users(id, username)`, `boards(id, user_id UNIQUE, data)`, sessions in memory. On startup the tables are renamed, the version 1 tables created, rows copied (boards are named "My Board", passwords empty) and the old tables dropped, in one transaction. The seed user's empty password hash is then set; other version 0 users could not sign in before either, so they keep an empty hash (no login).

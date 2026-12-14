@@ -236,9 +236,39 @@ Success criteria: cards can be found by text and narrowed by priority, label and
 
 Success criteria: users see all boards and what is overdue or due soon in one place; all tests pass.
 
-## Roadmap (next Parts)
+## Part 16: Undo and board history
 
-- Backend coverage reporting needs `pytest-cov` (new package, needs approval)
+- [x] Schema version 2: `board_revisions(id, board_id, data, source, created_at)`; every board has at least one revision (created with the board; existing boards get one on migration)
+- [x] Every save stores a revision (`source`: `create`, `user`, `ai`, `restore`); consecutive user saves within 10 seconds update the latest user revision instead (typing a column title would otherwise create one per key); the last 50 revisions per board are kept
+- [x] `GET /api/boards/{id}/revisions` (newest first: `{id, source, createdAt, cardCount}`), `POST /api/boards/{id}/revisions/{revisionId}/restore` (saves that state as a new `restore` revision)
+- [x] Chat response gains `undoRevisionId` (the revision before the AI change, or null); the chat shows "Undo AI change" until the board is changed by hand
+- [x] History dialog from the board header: lists revisions and restores one (with confirmation)
+- [x] Tests: backend (revisions, coalescing, pruning, restore, isolation, migration), unit (history dialog, undo), e2e (restore from history; AI undo with the live key)
+
+Success criteria: any earlier board state, including the one before an AI change, can be restored; all tests pass.
+
+Implementation notes:
+- `save_board` returns the new revision id (None for an unknown board); `latest_revision_id` gives the chat its undo point.
+- The fake backend in `src/test/api.ts` keeps revisions too but does not merge quick saves (backend tests cover merging).
+- Verified on the real `pm-data` volume: version 1 migrated to 2 and every board got one revision.
+
+## Part 17: Safe concurrent saves
+
+- [ ] Boards carry a revision number; `PUT` sends the revision it was based on and gets 409 if the board changed since; the app then reloads the board and tells the user
+- [ ] The AI chat and restore return the new revision so the app keeps saving on top of it
+- [ ] Tests: backend conflict cases, unit (conflict message and reload), e2e (two tabs editing one board)
+
+## Part 18: Checklists and card archive
+
+- [ ] Cards gain a checklist (`checklist: [{id, text, done}]`) edited in the card dialog, with "done/total" on the card; AI operations can add and tick items
+- [ ] Cards can be archived instead of deleted (`archived` flag; archived cards are hidden from columns, filters and the overview); an "Archived" view restores or permanently deletes them
+- [ ] Tests across backend, unit, e2e and live AI
+
+## Roadmap (after Part 18)
+
+- Part 19: Board sharing: invite members by username (editor / viewer), shared boards in the sidebar and overview, card assignee and an "Assigned to me" filter (needs Part 17)
+- Part 20: Admin user management (`is_admin`; list, reset password, disable, delete users) and sign-in rate limiting
+- Part 21: Tooling: GitHub Actions for lint and tests; backend coverage (`pytest-cov`, needs approval)
 
 ## Open items
 

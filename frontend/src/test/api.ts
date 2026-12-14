@@ -1,4 +1,4 @@
-import type { BoardSummary, ChatResponse, Overview } from "@/lib/api";
+import type { BoardSummary, ChatResponse, Overview, RevisionSummary } from "@/lib/api";
 import { DONE_COLUMN_ID, type BoardData } from "@/lib/kanban";
 import { sampleBoard } from "@/test/board";
 
@@ -23,14 +23,30 @@ const emptyBoard = (): BoardData => ({
 export const mockApi = ({
   signedIn = true,
   chatStatus = 200,
-  chatResponse = { reply: "Hello from the AI", board: null },
+  chatResponse = { reply: "Hello from the AI", board: null, undoRevisionId: null },
   extraBoards = [],
 }: MockApiOptions = {}) => {
   let nextId = 1;
-  const boards = new Map<number, { name: string; data: BoardData }>();
+  type Revision = RevisionSummary & { data: BoardData };
+  const boards = new Map<number, { name: string; data: BoardData; revisions: Revision[] }>();
+  // Like the backend, without merging quick user saves
+  let nextRevisionId = 1;
+  const addRevision = (boardId: number, source: Revision["source"]) => {
+    const board = boards.get(boardId)!;
+    const id = nextRevisionId++;
+    board.revisions.unshift({
+      id,
+      source,
+      createdAt: `2026-01-01T00:00:${String(id).padStart(2, "0")}+00:00`,
+      cardCount: Object.keys(board.data.cards).length,
+      data: structuredClone(board.data),
+    });
+    return id;
+  };
   const addBoard = (name: string, data: BoardData) => {
     const id = nextId++;
-    boards.set(id, { name, data });
+    boards.set(id, { name, data, revisions: [] });
+    addRevision(id, "create");
     return summary(id);
   };
   const summary = (id: number): BoardSummary => {
@@ -116,15 +132,44 @@ export const mockApi = ({
       if (method === "POST") return jsonResponse(201, addBoard(body.name, emptyBoard()));
       return jsonResponse(200, [...boards.keys()].map(summary));
     }
-    const match = url.match(/^\/api\/boards\/(\d+)(\/chat)?$/);
+    const match = url.match(/^\/api\/boards\/(\d+)(\/.*)?$/);
     if (match) {
       const id = Number(match[1]);
       const board = boards.get(id);
+      const rest = match[2] ?? "";
       if (!board) return jsonResponse(404, {});
-      if (match[2]) return jsonResponse(chatStatus, chatResponse);
+      if (rest === "/chat") {
+        if (chatStatus !== 200 || !chatResponse.board) {
+          return jsonResponse(chatStatus, chatResponse);
+        }
+        const undoRevisionId = board.revisions[0].id;
+        board.data = structuredClone(chatResponse.board);
+        addRevision(id, "ai");
+        return jsonResponse(200, { ...chatResponse, undoRevisionId });
+      }
+      if (rest === "/revisions") {
+        return jsonResponse(
+          200,
+          board.revisions.map(({ id, source, createdAt, cardCount }) => ({
+            id,
+            source,
+            createdAt,
+            cardCount,
+          }))
+        );
+      }
+      const restore = rest.match(/^\/revisions\/(\d+)\/restore$/);
+      if (restore) {
+        const revision = board.revisions.find((r) => r.id === Number(restore[1]));
+        if (!revision) return jsonResponse(404, {});
+        board.data = structuredClone(revision.data);
+        addRevision(id, "restore");
+        return jsonResponse(200, structuredClone(board.data));
+      }
       if (method === "GET") return jsonResponse(200, structuredClone(board.data));
       if (method === "PUT") {
         board.data = body;
+        addRevision(id, "user");
         return jsonResponse(200, body);
       }
       if (method === "PATCH") {

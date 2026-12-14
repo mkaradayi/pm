@@ -10,10 +10,21 @@ type ChatSidebarProps = {
   boardId: number;
   isOpen: boolean;
   onClose: () => void;
-  onBoardChange: (board: BoardData) => void;
+  // undoRevisionId: restoring it undoes the AI's change
+  onBoardChange: (board: BoardData, undoRevisionId: number | null) => void;
+  // Whether the last AI change can still be undone (the board was not edited since)
+  canUndo: boolean;
+  onUndo: () => void;
 };
 
-export const ChatSidebar = ({ boardId, isOpen, onClose, onBoardChange }: ChatSidebarProps) => {
+export const ChatSidebar = ({
+  boardId,
+  isOpen,
+  onClose,
+  onBoardChange,
+  canUndo,
+  onUndo,
+}: ChatSidebarProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -37,10 +48,10 @@ export const ChatSidebar = ({ boardId, isOpen, onClose, onBoardChange }: ChatSid
     setIsLoading(true);
     setMessages([...messages, { role: "user", content: message }]);
     try {
-      const { reply, board } = await sendChat(boardId, message, messages);
+      const { reply, board, undoRevisionId } = await sendChat(boardId, message, messages);
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       if (board) {
-        onBoardChange(board);
+        onBoardChange(board, undoRevisionId);
       }
     } catch {
       setError("Could not reach the AI. Please try again.");
@@ -104,6 +115,15 @@ export const ChatSidebar = ({ boardId, isOpen, onClose, onBoardChange }: ChatSid
             )}
           </div>
         ))}
+        {canUndo && !isLoading && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className="self-start rounded-full border border-[var(--secondary-purple)] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--secondary-purple)] transition hover:bg-[var(--secondary-purple)] hover:text-white"
+          >
+            Undo AI change
+          </button>
+        )}
         {isLoading && (
           <p className="self-start text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
             Thinking...
