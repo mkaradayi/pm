@@ -2,8 +2,11 @@ import type { BoardSummary, ChatResponse, Overview, RevisionSummary } from "@/li
 import { DONE_COLUMN_ID, type BoardData } from "@/lib/kanban";
 import { sampleBoard } from "@/test/board";
 
-const jsonResponse = (status: number, body: unknown) =>
-  new Response(status === 204 ? null : JSON.stringify(body), { status });
+const jsonResponse = (status: number, body: unknown, version?: number) =>
+  new Response(status === 204 ? null : JSON.stringify(body), {
+    status,
+    headers: version === undefined ? {} : { ETag: `"${version}"` },
+  });
 
 type MockApiOptions = {
   signedIn?: boolean;
@@ -28,7 +31,10 @@ export const mockApi = ({
 }: MockApiOptions = {}) => {
   let nextId = 1;
   type Revision = RevisionSummary & { data: BoardData };
-  const boards = new Map<number, { name: string; data: BoardData; revisions: Revision[] }>();
+  const boards = new Map<
+    number,
+    { name: string; data: BoardData; version: number; revisions: Revision[] }
+  >();
   // Like the backend, without merging quick user saves
   let nextRevisionId = 1;
   const addRevision = (boardId: number, source: Revision["source"]) => {
@@ -45,7 +51,7 @@ export const mockApi = ({
   };
   const addBoard = (name: string, data: BoardData) => {
     const id = nextId++;
-    boards.set(id, { name, data, revisions: [] });
+    boards.set(id, { name, data, version: 1, revisions: [] });
     addRevision(id, "create");
     return summary(id);
   };
@@ -144,8 +150,9 @@ export const mockApi = ({
         }
         const undoRevisionId = board.revisions[0].id;
         board.data = structuredClone(chatResponse.board);
+        board.version++;
         addRevision(id, "ai");
-        return jsonResponse(200, { ...chatResponse, undoRevisionId });
+        return jsonResponse(200, { ...chatResponse, undoRevisionId }, board.version);
       }
       if (rest === "/revisions") {
         return jsonResponse(
@@ -163,14 +170,20 @@ export const mockApi = ({
         const revision = board.revisions.find((r) => r.id === Number(restore[1]));
         if (!revision) return jsonResponse(404, {});
         board.data = structuredClone(revision.data);
+        board.version++;
         addRevision(id, "restore");
-        return jsonResponse(200, structuredClone(board.data));
+        return jsonResponse(200, structuredClone(board.data), board.version);
       }
-      if (method === "GET") return jsonResponse(200, structuredClone(board.data));
+      if (method === "GET") {
+        return jsonResponse(200, structuredClone(board.data), board.version);
+      }
       if (method === "PUT") {
+        const ifMatch = (init?.headers as Record<string, string>)["If-Match"];
+        if (ifMatch && ifMatch !== `"${board.version}"`) return jsonResponse(412, {});
         board.data = body;
+        board.version++;
         addRevision(id, "user");
-        return jsonResponse(200, body);
+        return jsonResponse(200, body, board.version);
       }
       if (method === "PATCH") {
         board.name = body.name;
@@ -202,5 +215,13 @@ export const mockApi = ({
       ...JSON.parse(init?.body as string),
     }));
 
-  return { fetchMock, boards, callsTo, savedBoards, chatRequests };
+  // Another tab (or the AI) saves the board: bumps its version
+  const changeElsewhere = (id: number, change: (data: BoardData) => void) => {
+    const board = boards.get(id)!;
+    change(board.data);
+    board.version++;
+    addRevision(id, "user");
+  };
+
+  return { fetchMock, boards, callsTo, savedBoards, chatRequests, changeElsewhere };
 };

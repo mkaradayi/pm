@@ -17,8 +17,8 @@ import { HistoryDialog } from "@/components/HistoryDialog";
 import { FilterBar } from "@/components/FilterBar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { HistoryIcon, SparklesIcon } from "@/components/icons";
-import { getBoard, restoreRevision, saveBoard } from "@/lib/api";
+import { CloseIcon, HistoryIcon, SparklesIcon } from "@/components/icons";
+import { BoardChangedError, getBoard, restoreRevision, saveBoard } from "@/lib/api";
 import {
   boardLabels,
   createId,
@@ -47,6 +47,8 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   // The revision that undoes the AI's last change, until the board is edited by hand
   const [undoRevisionId, setUndoRevisionId] = useState<number | null>(null);
+  // Shown after a save was rejected because the board changed elsewhere
+  const [isReloaded, setIsReloaded] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const sensors = useSensors(
@@ -70,7 +72,13 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const update = (next: BoardData) => {
     setBoard(next);
     setUndoRevisionId(null);
-    saveBoard(boardId, next);
+    saveBoard(boardId, next).catch(async (error) => {
+      if (!(error instanceof BoardChangedError)) {
+        throw error;
+      }
+      setBoard(await getBoard(boardId));
+      setIsReloaded(true);
+    });
   };
 
   // The backend already saved boards changed by the AI or restored
@@ -207,6 +215,25 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
             )}
           </div>
         </header>
+
+        {isReloaded && (
+          <div
+            role="status"
+            aria-label="Board reloaded"
+            className="flex items-center justify-between gap-3 border-b border-[var(--accent-yellow)] bg-[rgba(236,173,10,0.12)] px-6 py-2 text-sm text-[var(--navy-dark)]"
+          >
+            This board was changed in another tab or by the AI, so your last change was not
+            saved. Showing the latest version.
+            <button
+              type="button"
+              onClick={() => setIsReloaded(false)}
+              aria-label="Dismiss"
+              className="rounded-full p-1 text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         <DndContext
           sensors={sensors}

@@ -7,7 +7,7 @@ from pathlib import Path
 from app.models import BoardData, BoardSummary, RevisionSource, RevisionSummary, User
 from app.seed import DEFAULT_BOARD, EMPTY_BOARD
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 FIRST_BOARD_NAME = "My Board"
 SESSION_LIFETIME = timedelta(days=30)
 # Revisions kept per board, and the window in which user saves update one revision
@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS boards (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
     data       TEXT NOT NULL,
+    version    INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -82,8 +83,9 @@ def connect():
 def init_db(seed_username: str, seed_password_hash: str):
     """Creates or migrates the schema and makes sure the seed user exists.
 
-    Version 1 needs no copy: SCHEMA adds the board_revisions table, and the
-    backfill below gives existing boards their first revision.
+    Versions 1 and 2 need no copy: SCHEMA adds the board_revisions table (v2),
+    boards gain a version column (v3), and the backfill below gives existing
+    boards their first revision.
     """
     db_path().parent.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
@@ -97,6 +99,10 @@ def init_db(seed_username: str, seed_password_hash: str):
                 f"BEGIN;{MIGRATE_V0.format(schema=SCHEMA, now=now())}COMMIT;"
             )
         else:
+            if version in (1, 2):
+                conn.execute(
+                    "ALTER TABLE boards ADD COLUMN version INTEGER NOT NULL DEFAULT 1"
+                )
             conn.executescript(SCHEMA)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         # Seed user, and fill in its password if it was migrated without one
@@ -300,27 +306,48 @@ def create_board(user_id: int, name: str) -> BoardSummary:
     return to_summary(row)
 
 
-def get_board(user_id: int, board_id: int) -> BoardData | None:
+class VersionConflict(Exception):
+    """The board changed since the version a save was based on."""
+
+
+def get_board(user_id: int, board_id: int) -> tuple[BoardData, int] | None:
+    """The board and its version (incremented by every save)."""
     with connect() as conn:
         row = conn.execute(
-            "SELECT data FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+            "SELECT data, version FROM boards WHERE id = ? AND user_id = ?",
+            (board_id, user_id),
         ).fetchone()
-    return BoardData.model_validate_json(row["data"]) if row else None
+    return (BoardData.model_validate_json(row["data"]), row["version"]) if row else None
 
 
 def save_board(
-    user_id: int, board_id: int, board: BoardData, source: RevisionSource = "user"
+    user_id: int,
+    board_id: int,
+    board: BoardData,
+    source: RevisionSource = "user",
+    expected_version: int | None = None,
 ) -> int | None:
-    """Saves the board and returns its revision id; None if the user has no such board."""
+    """Saves the board and returns its new version; None if the user has no such board.
+
+    With expected_version, raises VersionConflict if the board's version differs.
+    """
     data = board.model_dump_json()
     with connect() as conn:
-        cursor = conn.execute(
-            "UPDATE boards SET data = ?, updated_at = ? WHERE id = ? AND user_id = ?",
-            (data, now(), board_id, user_id),
-        )
-        if cursor.rowcount == 0:
+        row = conn.execute(
+            "UPDATE boards SET data = ?, updated_at = ?, version = version + 1 "
+            "WHERE id = ? AND user_id = ? AND (? IS NULL OR version = ?) "
+            "RETURNING version",
+            (data, now(), board_id, user_id, expected_version, expected_version),
+        ).fetchone()
+        if row is None:
+            exists = conn.execute(
+                "SELECT 1 FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+            ).fetchone()
+            if exists:
+                raise VersionConflict
             return None
-        return add_revision(conn, board_id, data, source)
+        add_revision(conn, board_id, data, source)
+        return row["version"]
 
 
 def latest_revision_id(board_id: int) -> int:

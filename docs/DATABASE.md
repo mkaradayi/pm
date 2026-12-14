@@ -5,7 +5,7 @@ SQLite, accessed with Python's built-in `sqlite3` module. One file, created auto
 - Path: `PM_DB_PATH` env var, default `data/pm.db` (relative to the backend working directory, so `/app/data/pm.db` in the container).
 - In Docker, `/app/data` is the `pm-data` named volume, so data survives container restarts and rebuilds.
 
-## Schema (version 2)
+## Schema (version 3)
 
 The version is stored in `PRAGMA user_version`. Foreign keys are enabled on every connection.
 
@@ -28,6 +28,7 @@ CREATE TABLE boards (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
     data       TEXT NOT NULL,      -- board JSON, see below
+    version    INTEGER NOT NULL DEFAULT 1,  -- +1 on every save; sent as the ETag
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -90,6 +91,7 @@ The backend validates the shape with Pydantic models (`Card`, `Column`, `BoardDa
 
 ## Migrations
 
+- Version 2 (Part 16) to 3: `ALTER TABLE boards ADD COLUMN version` (existing boards start at 1).
 - Version 1 (Parts 11-15) to 2: `board_revisions` is created and every board gets a `create` revision with its current data (backfill in `init_db`).
 
 - Version 0 (Parts 5-10): `users(id, username)`, `boards(id, user_id UNIQUE, data)`, sessions in memory. On startup the tables are renamed, the version 1 tables created, rows copied (boards are named "My Board", passwords empty) and the old tables dropped, in one transaction. The seed user's empty password hash is then set; other version 0 users could not sign in before either, so they keep an empty hash (no login).

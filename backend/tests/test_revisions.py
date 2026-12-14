@@ -173,6 +173,7 @@ def test_migrates_v1_database(db_path):
         pass
     with sqlite3.connect(db_path) as conn:
         conn.execute("DROP TABLE board_revisions")
+        conn.execute("ALTER TABLE boards DROP COLUMN version")
         conn.execute("PRAGMA user_version = 1")
 
     with TestClient(app) as client:
@@ -181,4 +182,4 @@ def test_migrates_v1_database(db_path):
         listed = revisions(client, f"/api/boards/{board_id}")
         assert [(r["source"], r["cardCount"]) for r in listed] == [("create", 8)]
     with sqlite3.connect(db_path) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION

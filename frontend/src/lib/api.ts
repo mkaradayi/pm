@@ -7,10 +7,15 @@ export type BoardSummary = {
   updatedAt: string;
 };
 
-const sendJson = (method: string, url: string, body?: unknown) =>
+const sendJson = (
+  method: string,
+  url: string,
+  body?: unknown,
+  headers: Record<string, string> = {}
+) =>
   fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -97,17 +102,54 @@ export const deleteBoard = async (id: number) => {
   }
 };
 
-export const getBoard = async (id: number): Promise<BoardData> =>
-  json(await fetch(`/api/boards/${id}`));
+// Each board's version (the ETag of the last response that returned it). Saves
+// send it in If-Match; the backend answers 412 if the board changed since.
+const versions = new Map<number, string>();
+// Boards whose save was rejected; their queued saves are stale until reloaded
+const conflicted = new Set<number>();
 
-// Saves run one after another so the last change always wins on the server
+const remember = (id: number, response: Response) => {
+  const version = response.headers.get("ETag");
+  if (version) {
+    versions.set(id, version);
+  }
+};
+
+// The board was changed elsewhere (another tab or the AI); reload it
+export class BoardChangedError extends Error {}
+
+export const getBoard = async (id: number): Promise<BoardData> => {
+  const response = await fetch(`/api/boards/${id}`);
+  remember(id, response);
+  conflicted.delete(id);
+  return json(response);
+};
+
+// Saves run one after another, each based on the version the previous one returned
 let lastSave: Promise<unknown> = Promise.resolve();
 
 export const saveBoard = (id: number, board: BoardData) => {
-  lastSave = lastSave
+  const save = lastSave
     .catch(() => undefined)
-    .then(() => sendJson("PUT", `/api/boards/${id}`, board));
-  return lastSave;
+    .then(async () => {
+      if (conflicted.has(id)) {
+        throw new BoardChangedError();
+      }
+      const version = versions.get(id);
+      const response = await sendJson(
+        "PUT",
+        `/api/boards/${id}`,
+        board,
+        version ? { "If-Match": version } : {}
+      );
+      if (response.status === 412) {
+        conflicted.add(id);
+        throw new BoardChangedError();
+      }
+      remember(id, response);
+    });
+  lastSave = save;
+  return save;
 };
 
 // Board history
@@ -130,7 +172,9 @@ export const restoreRevision = async (
   revisionId: number
 ): Promise<BoardData> => {
   await lastSave.catch(() => undefined);
-  return json(await postJson(`/api/boards/${boardId}/revisions/${revisionId}/restore`));
+  const response = await postJson(`/api/boards/${boardId}/revisions/${revisionId}/restore`);
+  remember(boardId, response);
+  return json(response);
 };
 
 // Overview of all boards
@@ -177,5 +221,7 @@ export const sendChat = async (
 ): Promise<ChatResponse> => {
   // Let pending saves land first so the AI sees the latest board
   await lastSave.catch(() => undefined);
-  return json(await postJson(`/api/boards/${boardId}/chat`, { message, history }));
+  const response = await postJson(`/api/boards/${boardId}/chat`, { message, history });
+  remember(boardId, response);
+  return json(response);
 };

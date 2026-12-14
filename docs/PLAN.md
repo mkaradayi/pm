@@ -254,9 +254,20 @@ Implementation notes:
 
 ## Part 17: Safe concurrent saves
 
-- [ ] Boards carry a revision number; `PUT` sends the revision it was based on and gets 409 if the board changed since; the app then reloads the board and tells the user
-- [ ] The AI chat and restore return the new revision so the app keeps saving on top of it
-- [ ] Tests: backend conflict cases, unit (conflict message and reload), e2e (two tabs editing one board)
+- [x] Schema version 3: `boards.version`, incremented by every save (not the revision id: merged user saves share a revision)
+- [x] Responses that return a board carry `ETag: "<version>"` (GET, PUT, restore, chat with a change); `PUT` with `If-Match` gets 412 if the board changed since (checked in the same `UPDATE`); without `If-Match` the save is unconditional (scripts, tests)
+- [x] The AI's change is saved only if the board is unchanged since the chat request started; otherwise the reply says it was not applied. This fixes a lost update: an edit made while the AI was working was overwritten by the AI's save
+- [x] `api.ts` tracks each board's version from responses and sends it with every save; on 412 the board is marked conflicted, its queued (stale) saves are skipped, and `KanbanBoard` reloads it and shows a "Board reloaded" notice
+- [x] Backend tests: versions, stale save rejected, unconditional save, If-Match formats, merged saves still change the version, restore/chat versions, AI change dropped after a concurrent edit, version 2 migration
+- [x] Unit tests: If-Match follows the returned versions, reload and notice on conflict, saving after reload, no stale overwrite while typing, version after restore
+- [x] E2E: two tabs; the stale tab's save gets 412, it reloads, then saves normally; the first tab's change is kept
+
+Success criteria: no save silently overwrites a newer board; all tests pass.
+
+Implementation notes:
+- The plan said 409; 412 with `If-Match` / `ETag` is the HTTP convention for this.
+- dnd-kit renders its own `role="status"` live region, so the notice is found by its name "Board reloaded".
+- Verified on the real `pm-data` volume: version 2 migrated to 3.
 
 ## Part 18: Checklists and card archive
 
