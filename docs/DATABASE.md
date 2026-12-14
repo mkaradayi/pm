@@ -52,7 +52,7 @@ CREATE INDEX boards_user_id ON boards(user_id);
     { "id": "col-done", "title": "Done", "cardIds": [] }
   ],
   "cards": {
-    "card-1": { "id": "card-1", "title": "Align roadmap themes", "details": "Draft quarterly themes with impact statements and metrics." },
+    "card-1": { "id": "card-1", "title": "Align roadmap themes", "details": "Draft quarterly themes with impact statements and metrics.", "priority": "high", "dueDate": null, "labels": ["strategy"] },
     "card-2": { "id": "card-2", "title": "Gather customer signals", "details": "Review support tags, sales notes, and churn feedback." },
     "card-3": { "id": "card-3", "title": "Prototype analytics view", "details": "Sketch initial dashboard layout and key drill-downs." }
   }
@@ -60,7 +60,7 @@ CREATE INDEX boards_user_id ON boards(user_id);
 ```
 
 - `columns` is ordered (display order); each column's `cardIds` is ordered (card order within the column).
-- `cards` maps card id to card.
+- `cards` maps card id to card. `priority` is `low`, `medium`, `high` or null; `dueDate` is `YYYY-MM-DD` or null; `labels` is a list of up to 10 strings (1-30 chars). These three were added in Part 13 and default to null / `[]` when missing, so older boards load unchanged (no migration).
 - Columns are fixed: their ids and count never change; only `title` can be renamed.
 - Every id in a column's `cardIds` must exist in `cards`, and each card belongs to exactly one column.
 

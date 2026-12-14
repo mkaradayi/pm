@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { Card, Column } from "@/lib/kanban";
+import { DONE_COLUMN_ID, type Card, type Column } from "@/lib/kanban";
 import { KanbanCard } from "@/components/KanbanCard";
 import { NewCardForm } from "@/components/NewCardForm";
 
@@ -11,7 +11,7 @@ type KanbanColumnProps = {
   onRename: (columnId: string, title: string) => void;
   onAddCard: (columnId: string, title: string, details: string) => void;
   onDeleteCard: (columnId: string, cardId: string) => void;
-  onEditCard: (cardId: string, title: string, details: string) => void;
+  onOpenCard: (cardId: string) => void;
 };
 
 export const KanbanColumn = ({
@@ -20,7 +20,7 @@ export const KanbanColumn = ({
   onRename,
   onAddCard,
   onDeleteCard,
-  onEditCard,
+  onOpenCard,
 }: KanbanColumnProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
@@ -51,8 +51,9 @@ export const KanbanColumn = ({
             <KanbanCard
               key={card.id}
               card={card}
+              isDone={column.id === DONE_COLUMN_ID}
               onDelete={(cardId) => onDeleteCard(column.id, cardId)}
-              onEdit={onEditCard}
+              onOpen={onOpenCard}
             />
           ))}
         </SortableContext>

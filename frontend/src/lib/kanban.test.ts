@@ -1,4 +1,4 @@
-import { moveCard, type Column } from "@/lib/kanban";
+import { formatDueDate, isOverdue, moveCard, parseLabels, today, type Column } from "@/lib/kanban";
 
 describe("moveCard", () => {
   const baseColumns: Column[] = [
@@ -31,5 +31,30 @@ describe("moveCard", () => {
   it("returns columns unchanged for unknown ids", () => {
     expect(moveCard(baseColumns, "missing", "card-1")).toBe(baseColumns);
     expect(moveCard(baseColumns, "card-1", "missing")).toBe(baseColumns);
+  });
+});
+
+describe("card fields", () => {
+  it("detects overdue dates", () => {
+    expect(isOverdue("2026-05-01", "2026-05-02")).toBe(true);
+    expect(isOverdue("2026-05-02", "2026-05-02")).toBe(false);
+    expect(isOverdue("2026-05-03", "2026-05-02")).toBe(false);
+    expect(isOverdue(null, "2026-05-02")).toBe(false);
+  });
+
+  it("formats due dates, with the year only when it differs", () => {
+    expect(formatDueDate("2026-03-05", "2026-12-14")).toBe("Mar 5");
+    expect(formatDueDate("2027-01-31", "2026-12-14")).toBe("Jan 31, 2027");
+  });
+
+  it("returns today as YYYY-MM-DD", () => {
+    expect(today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("parses labels", () => {
+    expect(parseLabels(" a, b ,a,, ")).toEqual(["a", "b"]);
+    expect(parseLabels("")).toEqual([]);
+    expect(parseLabels("x".repeat(40))).toEqual(["x".repeat(30)]);
+    expect(parseLabels(Array.from({ length: 12 }, (_, i) => `l${i}`).join(","))).toHaveLength(10);
   });
 });

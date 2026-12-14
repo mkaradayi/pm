@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { sampleBoard } from "../src/test/board";
 import { boardHeading, expect, PASSWORD, signIn, test } from "./helpers";
 
 // Every test runs as a fresh user (see the `username` fixture)
@@ -48,19 +49,34 @@ test("renames a column and keeps it after reload", async ({ page }) => {
 });
 
 test("edits a card and keeps it after reload", async ({ page }) => {
-  const card = page.getByTestId("card-card-2");
-  await card.getByRole("button", { name: /edit gather customer signals/i }).click();
-  await card.getByLabel("Card title").fill("Edited in e2e");
-  await card.getByLabel("Card details").fill("New details.");
+  await page
+    .getByTestId("card-card-2")
+    .getByRole("button", { name: /edit gather customer signals/i })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await dialog.getByLabel("Title").fill("Edited in e2e");
+  await dialog.getByLabel("Details").fill("New details.");
+  await dialog.getByLabel("Priority").selectOption("high");
+  await dialog.getByLabel("Due date").fill("2999-06-30");
+  await dialog.getByLabel("Labels").fill("e2e, web");
   const saved = waitForSave(page);
-  await card.getByRole("button", { name: "Save" }).click();
-  await expect(card.getByText("Edited in e2e")).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
 
   await saved;
   await page.reload();
-  const reloaded = page.getByTestId("card-card-2");
-  await expect(reloaded.getByText("Edited in e2e")).toBeVisible();
-  await expect(reloaded.getByText("New details.")).toBeVisible();
+  const card = page.getByTestId("card-card-2");
+  await expect(card.getByText("Edited in e2e")).toBeVisible();
+  await expect(card.getByText("New details.")).toBeVisible();
+  await expect(card.getByText("high")).toBeVisible();
+  await expect(card.getByText("Due Jun 30, 2999")).toBeVisible();
+  await expect(card.getByText("web")).toBeVisible();
+});
+
+test("a new user's board matches the frontend sample board", async ({ page }) => {
+  const [board] = await (await page.request.get("/api/boards")).json();
+  const data = await (await page.request.get(`/api/boards/${board.id}`)).json();
+  expect(data).toEqual(sampleBoard);
 });
 
 test("deletes a card and keeps it deleted after reload", async ({ page }) => {

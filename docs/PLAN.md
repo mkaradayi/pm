@@ -194,9 +194,26 @@ Implementation notes:
 - Next.js renders an empty `role="alert"` route announcer, so e2e tests filter alerts by text.
 - `npm run test:unit -- --coverage` reports coverage for `src/` (about 91% of lines after this Part).
 
+## Part 13: Richer cards
+
+- [x] Card fields `priority` (`low` / `medium` / `high` / null), `dueDate` (`YYYY-MM-DD` / null) and `labels` (up to 10, 1-30 chars each, trimmed); defaults fill in boards saved before this Part, so no DB migration
+- [x] Seed board (`DEFAULT_BOARD` and the frontend `sampleBoard`) gives some cards a priority, due date and labels
+- [x] Card editor dialog (`CardDialog`) replaces inline card editing: title, details, priority, due date, comma-separated labels
+- [x] Cards show a priority badge, due date ("Overdue" outside the Done column) and label chips (`CardMeta`, also in the drag preview)
+- [x] AI: operations gain `priority` (`"none"` clears), `due_date` (`""` clears) and `labels` (`[]` clears); null keeps the current value; invalid dates reject the change; the prompt includes today's date
+- [x] Backend tests: fields round-trip, validation, old boards get defaults, AI create/edit/clear, invalid dates, today in the prompt; live test sets all three fields
+- [x] Unit tests: dialog edit/clear/cancel/close, badges, new cards have empty fields, date and label helpers
+- [x] E2E: edit all fields through the dialog and reload; a new user's board equals the frontend `sampleBoard`
+
+Success criteria: cards carry priority, due date and labels, editable by hand and by the AI; all tests pass.
+
+Implementation notes:
+- The live field test passed 3 of 3 runs (with the other live tests, 12 of 12).
+- Cards added through the form no longer get "No details yet." as details; details stay empty.
+- The draggable card is `role="button"` and its accessible name includes its inner buttons' labels, so tests match the edit/delete buttons by exact name or inside the card.
+
 ## Roadmap (next Parts)
 
-- Part 13: Richer cards: priority, due date and labels on cards, a card detail editor, and AI operations for the new fields
 - Part 14: Search and filter cards on a board (text, priority, label, overdue)
 - Part 15: Board overview: a dashboard of all boards with card counts per column and overdue cards
 - Backend coverage reporting needs `pytest-cov` (new package, needs approval)

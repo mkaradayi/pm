@@ -43,3 +43,19 @@ def test_chat_moves_card(auth_client, board_url):
     assert board is not None, response.json()
     review = next(column for column in board["columns"] if column["id"] == "col-review")
     assert "card-1" in review["cardIds"]
+
+
+def test_chat_sets_card_fields(auth_client, board_url):
+    response = auth_client.post(
+        f"{board_url}/chat",
+        json={
+            "message": "Set the priority of Refine status language to high, "
+            "its due date to 2027-01-15 and add the label copy"
+        },
+    )
+    board = response.json()["board"]
+    assert board is not None, response.json()
+    card = board["cards"]["card-4"]
+    assert card["priority"] == "high", card
+    assert card["dueDate"] == "2027-01-15", card
+    assert "copy" in card["labels"], card

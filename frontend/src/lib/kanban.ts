@@ -1,8 +1,60 @@
+export type Priority = "low" | "medium" | "high";
+
 export type Card = {
   id: string;
   title: string;
   details: string;
+  priority: Priority | null;
+  dueDate: string | null; // YYYY-MM-DD
+  labels: string[];
 };
+
+export const PRIORITIES: Priority[] = ["high", "medium", "low"];
+
+// The last column; its cards are finished, so they are never overdue
+export const DONE_COLUMN_ID = "col-done";
+
+export const newCard = (id: string, title: string, details: string): Card => ({
+  id,
+  title,
+  details,
+  priority: null,
+  dueDate: null,
+  labels: [],
+});
+
+// Today's local date as YYYY-MM-DD
+export const today = () => {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+};
+
+export const isOverdue = (dueDate: string | null, todayDate = today()) =>
+  dueDate !== null && dueDate < todayDate;
+
+// "Mar 15", with the year when it is not the current one
+export const formatDueDate = (dueDate: string, todayDate = today()) => {
+  const date = new Date(`${dueDate}T00:00:00Z`);
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: dueDate.slice(0, 4) === todayDate.slice(0, 4) ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+};
+
+// "a, b ,a,," -> ["a", "b"]; at most 10 labels of 30 characters (the backend limits)
+export const parseLabels = (text: string) =>
+  [
+    ...new Set(
+      text
+        .split(",")
+        .map((label) => label.trim().slice(0, 30))
+        .filter(Boolean)
+    ),
+  ].slice(0, 10);
 
 export type Column = {
   id: string;

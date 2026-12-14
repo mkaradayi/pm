@@ -1,10 +1,22 @@
-from pydantic import BaseModel
+from datetime import date
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
+
+Priority = Literal["low", "medium", "high"]
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)
+]
 
 
 class Card(BaseModel):
     id: str
     title: str
     details: str
+    # Added in Part 13; boards saved before have the defaults
+    priority: Priority | None = None
+    dueDate: date | None = None
+    labels: Annotated[list[Label], Field(max_length=10)] = []
 
 
 class Column(BaseModel):

@@ -79,27 +79,61 @@ describe("KanbanBoard", () => {
     expect(saved.columns[0].cardIds).toEqual(["card-2"]);
   });
 
-  it("edits a card and saves it", async () => {
+  it("edits a card in the dialog and saves it", async () => {
     const { savedBoards } = await renderBoard();
     const card = screen.getByTestId("card-card-1");
     await userEvent.click(
       within(card).getByRole("button", { name: /edit align roadmap themes/i })
     );
 
-    const titleInput = within(card).getByLabelText("Card title");
+    const dialog = screen.getByRole("dialog", { name: "Edit card" });
+    const titleInput = within(dialog).getByLabelText("Title");
+    expect(titleInput).toHaveValue("Align roadmap themes");
+    expect(within(dialog).getByLabelText("Priority")).toHaveValue("high");
+    expect(within(dialog).getByLabelText("Labels")).toHaveValue("strategy");
+
     await userEvent.clear(titleInput);
     await userEvent.type(titleInput, "Updated title");
-    const detailsInput = within(card).getByLabelText("Card details");
+    const detailsInput = within(dialog).getByLabelText("Details");
     await userEvent.clear(detailsInput);
     await userEvent.type(detailsInput, "Updated details");
-    await userEvent.click(within(card).getByRole("button", { name: /save/i }));
+    await userEvent.selectOptions(within(dialog).getByLabelText("Priority"), "low");
+    await userEvent.type(within(dialog).getByLabelText("Due date"), "2999-04-01");
+    const labels = within(dialog).getByLabelText("Labels");
+    await userEvent.clear(labels);
+    await userEvent.type(labels, "ops, web, ops");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(card).getByText("Updated title")).toBeInTheDocument();
     expect(within(card).getByText("Updated details")).toBeInTheDocument();
+    expect(within(card).getByText("low")).toBeInTheDocument();
+    expect(within(card).getByText(/due apr 1, 2999/i)).toBeInTheDocument();
+    expect(within(card).getByText("web")).toBeInTheDocument();
     expect((await lastSaved(savedBoards)).cards["card-1"]).toEqual({
       id: "card-1",
       title: "Updated title",
       details: "Updated details",
+      priority: "low",
+      dueDate: "2999-04-01",
+      labels: ["ops", "web"],
+    });
+  });
+
+  it("clears priority, due date and labels", async () => {
+    const { savedBoards } = await renderBoard();
+    await userEvent.click(
+      screen.getByRole("button", { name: /edit prototype analytics view/i })
+    );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.clear(within(dialog).getByLabelText("Due date"));
+    await userEvent.clear(within(dialog).getByLabelText("Labels"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect((await lastSaved(savedBoards)).cards["card-3"]).toMatchObject({
+      priority: null,
+      dueDate: null,
+      labels: [],
     });
   });
 
@@ -110,13 +144,43 @@ describe("KanbanBoard", () => {
       within(card).getByRole("button", { name: /edit align roadmap themes/i })
     );
 
-    const titleInput = within(card).getByLabelText("Card title");
+    const titleInput = screen.getByLabelText("Title");
     await userEvent.clear(titleInput);
     await userEvent.type(titleInput, "Discarded");
-    await userEvent.click(within(card).getByRole("button", { name: /cancel/i }));
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(card).getByText("Align roadmap themes")).toBeInTheDocument();
-    expect(within(card).queryByText("Discarded")).not.toBeInTheDocument();
+    expect(screen.queryByText("Discarded")).not.toBeInTheDocument();
     expect(savedBoards()).toHaveLength(0);
+  });
+
+  it("shows priority, due date and labels on cards", async () => {
+    await renderBoard();
+    const card1 = screen.getByTestId("card-card-1");
+    expect(within(card1).getByText("high")).toBeInTheDocument();
+    expect(within(card1).getByText("strategy")).toBeInTheDocument();
+    // card-6 is due 2026-02-20 in Review: overdue
+    expect(within(screen.getByTestId("card-card-6")).getByTitle("Overdue")).toBeInTheDocument();
+    // card-8 has no metadata
+    expect(screen.getByTestId("card-card-8").querySelectorAll("span")).toHaveLength(0);
+  });
+
+  it("adds cards without priority, due date or labels", async () => {
+    const { savedBoards } = await renderBoard();
+    const column = getFirstColumn();
+    await userEvent.click(within(column).getByRole("button", { name: /add a card/i }));
+    await userEvent.type(within(column).getByPlaceholderText(/card title/i), "Bare");
+    await userEvent.click(within(column).getByRole("button", { name: /add card/i }));
+    const saved = await lastSaved(savedBoards);
+    const id = saved.columns[0].cardIds.at(-1)!;
+    expect(saved.cards[id]).toEqual({
+      id,
+      title: "Bare",
+      details: "",
+      priority: null,
+      dueDate: null,
+      labels: [],
+    });
   });
 });

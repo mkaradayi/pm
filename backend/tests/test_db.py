@@ -58,7 +58,9 @@ def test_migrates_v0_database(db_path):
         assert login(client).status_code == 200
         boards = client.get("/api/boards").json()
         assert [b["name"] for b in boards] == ["My Board"]
-        assert client.get(f"/api/boards/{boards[0]['id']}").json() == board.model_dump()
+        assert client.get(f"/api/boards/{boards[0]['id']}").json() == board.model_dump(
+            mode="json"
+        )
         # One user can now have several boards
         assert client.post("/api/boards", json={"name": "Second"}).status_code == 201
 
@@ -86,7 +88,7 @@ def test_deleting_user_cascades(client):
 
 
 def test_default_board_is_not_mutated_by_saves(auth_client, board_url):
-    board = DEFAULT_BOARD.model_dump()
+    board = DEFAULT_BOARD.model_dump(mode="json")
     board["columns"][0]["title"] = "Changed"
     auth_client.put(board_url, json=board)
     assert DEFAULT_BOARD.columns[0].title == "Backlog"

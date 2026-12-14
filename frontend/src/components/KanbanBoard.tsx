@@ -11,12 +11,13 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { CardDialog } from "@/components/CardDialog";
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { SparklesIcon } from "@/components/icons";
 import { getBoard, saveBoard } from "@/lib/api";
-import { createId, moveCard, type BoardData } from "@/lib/kanban";
+import { createId, moveCard, newCard, type BoardData, type Card } from "@/lib/kanban";
 
 type KanbanBoardProps = {
   boardId: number;
@@ -27,6 +28,7 @@ type KanbanBoardProps = {
 export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const sensors = useSensors(
@@ -84,7 +86,7 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
     update({
       cards: {
         ...board.cards,
-        [id]: { id, title, details: details || "No details yet." },
+        [id]: newCard(id, title, details),
       },
       columns: board.columns.map((column) =>
         column.id === columnId
@@ -94,14 +96,9 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
     });
   };
 
-  const handleEditCard = (cardId: string, title: string, details: string) => {
-    update({
-      ...board,
-      cards: {
-        ...board.cards,
-        [cardId]: { ...board.cards[cardId], title, details },
-      },
-    });
+  const handleSaveCard = (card: Card) => {
+    setOpenCardId(null);
+    update({ ...board, cards: { ...board.cards, [card.id]: card } });
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {
@@ -118,6 +115,8 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   };
 
   const activeCard = activeCardId ? board.cards[activeCardId] : null;
+  // The AI may delete the card while its dialog is open
+  const openCard = openCardId ? board.cards[openCardId] : undefined;
   const cardCount = Object.keys(board.cards).length;
 
   return (
@@ -164,7 +163,7 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
                 onDeleteCard={handleDeleteCard}
-                onEditCard={handleEditCard}
+                onOpenCard={setOpenCardId}
               />
             ))}
           </section>
@@ -177,6 +176,14 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
           </DragOverlay>
         </DndContext>
       </div>
+
+      {openCard && (
+        <CardDialog
+          card={openCard}
+          onSave={handleSaveCard}
+          onClose={() => setOpenCardId(null)}
+        />
+      )}
 
       {/* The backend already saved boards changed by the AI */}
       <ChatSidebar

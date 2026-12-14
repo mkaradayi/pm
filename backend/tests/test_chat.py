@@ -23,15 +23,11 @@ def fake_ai(monkeypatch):
     return fake
 
 
-def op(type, card_id=None, column_id=None, title=None, details=None, position=None):
+def op(type, **fields):
+    """An operation with every field not given set to null."""
     return Operation(
-        type=type,
-        card_id=card_id,
-        column_id=column_id,
-        title=title,
-        details=details,
-        position=position,
-    )
+        type=type, **{name: None for name in Operation.model_fields if name != "type"}
+    ).model_copy(update=fields)
 
 
 def chat_with_operations(auth_client, board_url, fake_ai, *operations):
@@ -46,7 +42,7 @@ def test_requires_sign_in(client):
 def test_reply_only_leaves_board_untouched(auth_client, board_url, fake_ai):
     response = chat_with_operations(auth_client, board_url, fake_ai)
     assert response == {"reply": "Done", "board": None}
-    assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump()
+    assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump(mode="json")
 
 
 def test_operations_are_applied_and_saved(auth_client, board_url, fake_ai):
@@ -63,7 +59,14 @@ def test_operations_are_applied_and_saved(auth_client, board_url, fake_ai):
     board = response["board"]
     columns = {column["id"]: column for column in board["columns"]}
     new_id = columns["col-review"]["cardIds"][-1]
-    assert board["cards"][new_id] == {"id": new_id, "title": "New", "details": ""}
+    assert board["cards"][new_id] == {
+        "id": new_id,
+        "title": "New",
+        "details": "",
+        "priority": None,
+        "dueDate": None,
+        "labels": [],
+    }
     assert columns["col-progress"]["cardIds"][0] == "card-1"
     assert "card-1" not in columns["col-backlog"]["cardIds"]
     assert board["cards"]["card-2"]["title"] == DEFAULT_BOARD.cards["card-2"].title
@@ -92,6 +95,8 @@ def test_move_within_column(auth_client, board_url, fake_ai):
         op("delete_card", card_id=None),
         op("create_card", column_id="col-backlog", title=" "),
         op("rename_column", column_id="col-backlog", title=None),
+        op("edit_card", card_id="card-1", due_date="next week"),
+        op("create_card", column_id="col-backlog", title="x", due_date="2026-02-30"),
     ],
 )
 def test_invalid_operation_not_saved(auth_client, board_url, fake_ai, invalid):
@@ -103,7 +108,62 @@ def test_invalid_operation_not_saved(auth_client, board_url, fake_ai, invalid):
         invalid,
     )
     assert response == {"reply": "Done" + REJECTED_NOTE, "board": None}
-    assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump()
+    assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump(mode="json")
+
+
+def test_create_card_with_fields(auth_client, board_url, fake_ai):
+    response = chat_with_operations(
+        auth_client,
+        board_url,
+        fake_ai,
+        op(
+            "create_card",
+            column_id="col-backlog",
+            title="Launch",
+            priority="high",
+            due_date="2027-01-31",
+            labels=[" release ", "release", "", "web"],
+        ),
+    )
+    board = response["board"]
+    new_id = board["columns"][0]["cardIds"][-1]
+    assert board["cards"][new_id] | {"id": "x"} == {
+        "id": "x",
+        "title": "Launch",
+        "details": "",
+        "priority": "high",
+        "dueDate": "2027-01-31",
+        "labels": ["release", "web"],
+    }
+
+
+def test_edit_card_fields(auth_client, board_url, fake_ai):
+    """Null keeps a field; "none", "" and [] clear priority, due date and labels."""
+    board = chat_with_operations(
+        auth_client,
+        board_url,
+        fake_ai,
+        op("edit_card", card_id="card-1", due_date="2027-02-01"),
+        op("edit_card", card_id="card-2", priority="none", labels=[]),
+        op("edit_card", card_id="card-3", due_date="", labels=["ux"]),
+        op("edit_card", card_id="card-4", priority="high"),
+    )["board"]
+    cards = board["cards"]
+    assert cards["card-1"]["priority"] == "high"  # kept
+    assert cards["card-1"]["labels"] == ["strategy"]  # kept
+    assert cards["card-1"]["dueDate"] == "2027-02-01"
+    assert cards["card-2"]["priority"] is None
+    assert cards["card-2"]["labels"] == []
+    assert cards["card-3"]["dueDate"] is None
+    assert cards["card-3"]["labels"] == ["ux"]
+    assert cards["card-4"]["priority"] == "high"
+
+
+def test_prompt_includes_today(auth_client, board_url, fake_ai):
+    from datetime import date
+
+    chat_with_operations(auth_client, board_url, fake_ai)
+    assert f"Today is {date.today().isoformat()}." in fake_ai.messages[0]["content"]
 
 
 def test_history_and_board_passed_to_ai(auth_client, board_url, fake_ai):
@@ -148,4 +208,4 @@ def test_chat_changes_only_its_board(auth_client, board_url, fake_ai):
     ]
     assert [c["title"] for c in board["cards"].values()] == ["Only here"]
     assert auth_client.get(other_url).json() == board
-    assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump()
+    assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump(mode="json")
