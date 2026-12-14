@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { CloseIcon } from "@/components/icons";
-import { parseLabels, PRIORITIES, type Card, type Priority } from "@/lib/kanban";
+import { CloseIcon, PlusIcon } from "@/components/icons";
+import {
+  createId,
+  parseLabels,
+  PRIORITIES,
+  type Card,
+  type ChecklistItem,
+  type Priority,
+} from "@/lib/kanban";
 
 type CardDialogProps = {
   card: Card;
@@ -20,6 +27,21 @@ export const CardDialog = ({ card, onSave, onClose }: CardDialogProps) => {
   const [priority, setPriority] = useState(card.priority ?? "");
   const [dueDate, setDueDate] = useState(card.dueDate ?? "");
   const [labels, setLabels] = useState(card.labels.join(", "));
+  const [checklist, setChecklist] = useState<ChecklistItem[]>(card.checklist);
+  const [newItem, setNewItem] = useState("");
+
+  const addItem = () => {
+    const text = newItem.trim().slice(0, 200);
+    if (text) {
+      setChecklist([...checklist, { id: createId("item"), text, done: false }]);
+      setNewItem("");
+    }
+  };
+
+  const toggleItem = (id: string) =>
+    setChecklist(
+      checklist.map((item) => (item.id === id ? { ...item, done: !item.done } : item))
+    );
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -33,6 +55,7 @@ export const CardDialog = ({ card, onSave, onClose }: CardDialogProps) => {
       priority: (priority || null) as Priority | null,
       dueDate: dueDate || null,
       labels: parseLabels(labels),
+      checklist,
     });
   };
 
@@ -133,6 +156,70 @@ export const CardDialog = ({ card, onSave, onClose }: CardDialogProps) => {
             className={inputClass}
           />
           <p className="mt-1 text-xs text-[var(--gray-text)]">Separate labels with commas.</p>
+        </div>
+
+        <div>
+          <p className={labelClass}>
+            Checklist
+            {checklist.length > 0 &&
+              ` (${checklist.filter((item) => item.done).length}/${checklist.length})`}
+          </p>
+          <ul className="space-y-1">
+            {checklist.map((item) => (
+              <li key={item.id} className="group flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={item.done}
+                  onChange={() => toggleItem(item.id)}
+                  aria-label={item.text}
+                  className="h-4 w-4 accent-[var(--secondary-purple)]"
+                />
+                <span
+                  className={
+                    item.done
+                      ? "flex-1 text-sm text-[var(--gray-text)] line-through"
+                      : "flex-1 text-sm text-[var(--navy-dark)]"
+                  }
+                >
+                  {item.text}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setChecklist(checklist.filter((i) => i.id !== item.id))}
+                  aria-label={`Remove ${item.text}`}
+                  className="rounded-md p-1 text-[var(--gray-text)] transition hover:text-[var(--secondary-purple)]"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {checklist.length < 50 && (
+            <div className="mt-2 flex gap-2">
+              <input
+                value={newItem}
+                onChange={(event) => setNewItem(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter adds the item instead of saving the card
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addItem();
+                  }
+                }}
+                aria-label="New checklist item"
+                placeholder="Add an item"
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={addItem}
+                aria-label="Add item"
+                className="shrink-0 rounded-xl border border-[var(--stroke-strong)] px-3 text-[var(--primary-blue)] transition hover:bg-[var(--surface)]"
+              >
+                <PlusIcon className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex justify-end gap-2 pt-2">

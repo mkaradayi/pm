@@ -21,6 +21,8 @@ export const sampleBoard: BoardData = {
       priority: "high",
       dueDate: null,
       labels: ["strategy"],
+      checklist: [],
+      archived: false,
     },
     "card-2": {
       id: "card-2",
@@ -29,6 +31,8 @@ export const sampleBoard: BoardData = {
       priority: "medium",
       dueDate: null,
       labels: ["research"],
+      checklist: [],
+      archived: false,
     },
     "card-3": {
       id: "card-3",
@@ -37,6 +41,8 @@ export const sampleBoard: BoardData = {
       priority: null,
       dueDate: "2026-03-15",
       labels: ["design"],
+      checklist: [],
+      archived: false,
     },
     "card-4": {
       id: "card-4",
@@ -45,6 +51,8 @@ export const sampleBoard: BoardData = {
       priority: "low",
       dueDate: null,
       labels: [],
+      checklist: [],
+      archived: false,
     },
     "card-5": {
       id: "card-5",
@@ -53,6 +61,11 @@ export const sampleBoard: BoardData = {
       priority: "medium",
       dueDate: null,
       labels: ["design"],
+      checklist: [
+        { id: "item-1", text: "Spacing scale", done: true },
+        { id: "item-2", text: "Type hierarchy", done: false },
+      ],
+      archived: false,
     },
     "card-6": {
       id: "card-6",
@@ -61,6 +74,8 @@ export const sampleBoard: BoardData = {
       priority: "high",
       dueDate: "2026-02-20",
       labels: [],
+      checklist: [],
+      archived: false,
     },
     "card-7": {
       id: "card-7",
@@ -69,6 +84,8 @@ export const sampleBoard: BoardData = {
       priority: null,
       dueDate: null,
       labels: [],
+      checklist: [],
+      archived: false,
     },
     "card-8": {
       id: "card-8",
@@ -77,6 +94,8 @@ export const sampleBoard: BoardData = {
       priority: null,
       dueDate: null,
       labels: [],
+      checklist: [],
+      archived: false,
     },
   },
 };

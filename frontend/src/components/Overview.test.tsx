@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Overview } from "@/components/Overview";
-import { today } from "@/lib/kanban";
+import { newCard, today } from "@/lib/kanban";
 import { mockApi } from "@/test/api";
 
 const inDays = (days: number) => {
@@ -66,9 +66,9 @@ describe("Overview", () => {
   it("lists cards due in the next 7 days", async () => {
     await renderOverview(({ boards }) => {
       const { data } = boards.get(2)!;
-      data.cards.soon = { id: "soon", title: "Soon", details: "", priority: null, dueDate: inDays(3), labels: [] };
-      data.cards.later = { id: "later", title: "Later", details: "", priority: null, dueDate: inDays(30), labels: [] };
-      data.cards.done = { id: "done", title: "Finished", details: "", priority: null, dueDate: inDays(1), labels: [] };
+      data.cards.soon = { ...newCard("soon", "Soon", ""), dueDate: inDays(3) };
+      data.cards.later = { ...newCard("later", "Later", ""), dueDate: inDays(30) };
+      data.cards.done = { ...newCard("done", "Finished", ""), dueDate: inDays(1) };
       data.columns[0].cardIds.push("soon", "later");
       data.columns[4].cardIds.push("done");
     });

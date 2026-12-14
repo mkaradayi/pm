@@ -44,7 +44,7 @@ export const mockApi = ({
       id,
       source,
       createdAt: `2026-01-01T00:00:${String(id).padStart(2, "0")}+00:00`,
-      cardCount: Object.keys(board.data.cards).length,
+      cardCount: Object.values(board.data.cards).filter((card) => !card.archived).length,
       data: structuredClone(board.data),
     });
     return id;
@@ -60,7 +60,7 @@ export const mockApi = ({
     return {
       id,
       name,
-      cardCount: Object.keys(data.cards).length,
+      cardCount: Object.values(data.cards).filter((card) => !card.archived).length,
       updatedAt: "2026-01-01T00:00:00+00:00",
     };
   };
@@ -74,7 +74,7 @@ export const mockApi = ({
         .flatMap((column) =>
           column.cardIds
             .map((cardId) => data.cards[cardId])
-            .filter((card) => card.dueDate)
+            .filter((card) => card.dueDate && !card.archived)
             .map((card) => ({
               boardId: id,
               boardName: name,
@@ -88,14 +88,17 @@ export const mockApi = ({
     });
     dueCards.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.boardId - b.boardId);
     return {
-      boards: ids.map((id) => ({
-        ...summary(id),
-        columns: boards.get(id)!.data.columns.map((column) => ({
-          id: column.id,
-          title: column.title,
-          cardCount: column.cardIds.length,
-        })),
-      })),
+      boards: ids.map((id) => {
+        const { data } = boards.get(id)!;
+        return {
+          ...summary(id),
+          columns: data.columns.map((column) => ({
+            id: column.id,
+            title: column.title,
+            cardCount: column.cardIds.filter((cardId) => !data.cards[cardId].archived).length,
+          })),
+        };
+      }),
       dueCards,
     };
   };

@@ -53,7 +53,13 @@ def overview(user: CurrentUser) -> Overview:
                 updatedAt=summary.updatedAt,
                 cardCount=summary.cardCount,
                 columns=[
-                    ColumnCount(id=c.id, title=c.title, cardCount=len(c.cardIds))
+                    ColumnCount(
+                        id=c.id,
+                        title=c.title,
+                        cardCount=sum(
+                            not board.cards[card_id].archived for card_id in c.cardIds
+                        ),
+                    )
                     for c in board.columns
                 ],
             )
@@ -63,7 +69,7 @@ def overview(user: CurrentUser) -> Overview:
                 continue
             for card_id in column.cardIds:
                 card = board.cards[card_id]
-                if card.dueDate:
+                if card.dueDate and not card.archived:
                     due_cards.append(
                         DueCard(
                             boardId=summary.id,

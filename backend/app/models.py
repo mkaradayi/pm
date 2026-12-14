@@ -9,6 +9,14 @@ Label = Annotated[
 ]
 
 
+class ChecklistItem(BaseModel):
+    id: str
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    done: bool = False
+
+
 class Card(BaseModel):
     id: str
     title: str
@@ -17,6 +25,10 @@ class Card(BaseModel):
     priority: Priority | None = None
     dueDate: date | None = None
     labels: Annotated[list[Label], Field(max_length=10)] = []
+    # Added in Part 18
+    checklist: Annotated[list[ChecklistItem], Field(max_length=50)] = []
+    # Archived cards stay in their column but are hidden
+    archived: bool = False
 
 
 class Column(BaseModel):

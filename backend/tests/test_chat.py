@@ -66,6 +66,8 @@ def test_operations_are_applied_and_saved(auth_client, board_url, fake_ai):
         "priority": None,
         "dueDate": None,
         "labels": [],
+        "checklist": [],
+        "archived": False,
     }
     assert columns["col-progress"]["cardIds"][0] == "card-1"
     assert "card-1" not in columns["col-backlog"]["cardIds"]
@@ -138,6 +140,8 @@ def test_create_card_with_fields(auth_client, board_url, fake_ai):
         "priority": "high",
         "dueDate": "2027-01-31",
         "labels": ["release", "web"],
+        "checklist": [],
+        "archived": False,
     }
 
 
@@ -213,3 +217,43 @@ def test_chat_changes_only_its_board(auth_client, board_url, fake_ai):
     assert [c["title"] for c in board["cards"].values()] == ["Only here"]
     assert auth_client.get(other_url).json() == board
     assert auth_client.get(board_url).json() == DEFAULT_BOARD.model_dump(mode="json")
+
+
+def test_archive_card(auth_client, board_url, fake_ai):
+    board = chat_with_operations(
+        auth_client, board_url, fake_ai, op("archive_card", card_id="card-1")
+    )["board"]
+    assert board["cards"]["card-1"]["archived"] is True
+    assert "card-1" in board["columns"][0]["cardIds"]  # stays in its column
+
+
+def test_checklist_operations(auth_client, board_url, fake_ai):
+    board = chat_with_operations(
+        auth_client,
+        board_url,
+        fake_ai,
+        op("add_checklist_item", card_id="card-1", title=" Draft themes "),
+        op("set_checklist_item", card_id="card-5", item_id="item-2", done=True),
+        op("set_checklist_item", card_id="card-5", item_id="item-1", done=False),
+    )["board"]
+    [item] = board["cards"]["card-1"]["checklist"]
+    assert item["text"] == "Draft themes"
+    assert item["done"] is False
+    assert item["id"].startswith("item-")
+    assert [i["done"] for i in board["cards"]["card-5"]["checklist"]] == [False, True]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        op("add_checklist_item", card_id="card-1", title=" "),
+        op("add_checklist_item", card_id="card-missing", title="x"),
+        op("set_checklist_item", card_id="card-5", item_id="item-9", done=True),
+        op("set_checklist_item", card_id="card-5", item_id="item-1", done=None),
+        op("archive_card", card_id="card-missing"),
+    ],
+)
+def test_invalid_part_18_operations(auth_client, board_url, fake_ai, invalid):
+    response = chat_with_operations(auth_client, board_url, fake_ai, invalid)
+    assert response["board"] is None
+    assert response["reply"] == "Done" + REJECTED_NOTE

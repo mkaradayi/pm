@@ -12,7 +12,7 @@ type KanbanColumnProps = {
   totalCount: number;
   onRename: (columnId: string, title: string) => void;
   onAddCard: (columnId: string, title: string, details: string) => void;
-  onDeleteCard: (columnId: string, cardId: string) => void;
+  onArchiveCard: (cardId: string) => void;
   onOpenCard: (cardId: string) => void;
 };
 
@@ -22,7 +22,7 @@ export const KanbanColumn = ({
   totalCount,
   onRename,
   onAddCard,
-  onDeleteCard,
+  onArchiveCard,
   onOpenCard,
 }: KanbanColumnProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
@@ -44,7 +44,10 @@ export const KanbanColumn = ({
           className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 font-display text-base font-semibold text-[var(--navy-dark)] outline-none transition hover:bg-white/70 focus:bg-white"
           aria-label="Column title"
         />
-        <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--gray-text)]">
+        <span
+          aria-label="Card count"
+          className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--gray-text)]"
+        >
           {cards.length === totalCount ? totalCount : `${cards.length}/${totalCount}`}
         </span>
       </div>
@@ -55,7 +58,7 @@ export const KanbanColumn = ({
               key={card.id}
               card={card}
               isDone={column.id === DONE_COLUMN_ID}
-              onDelete={(cardId) => onDeleteCard(column.id, cardId)}
+              onArchive={onArchiveCard}
               onOpen={onOpenCard}
             />
           ))}

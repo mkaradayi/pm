@@ -124,7 +124,7 @@ describe("ChatSidebar", () => {
       await send("Rename the first card");
       await screen.findByRole("button", { name: /undo ai change/i });
 
-      await userEvent.click(screen.getByRole("button", { name: "Delete Gather customer signals" }));
+      await userEvent.click(screen.getByRole("button", { name: "Archive Gather customer signals" }));
       expect(screen.queryByRole("button", { name: /undo ai change/i })).not.toBeInTheDocument();
     });
 

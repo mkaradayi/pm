@@ -59,3 +59,19 @@ def test_chat_sets_card_fields(auth_client, board_url):
     assert card["priority"] == "high", card
     assert card["dueDate"] == "2027-01-15", card
     assert "copy" in card["labels"], card
+
+
+def test_chat_checklist_and_archive(auth_client, board_url):
+    response = auth_client.post(
+        f"{board_url}/chat",
+        json={
+            "message": 'Add the checklist item "Write summary" to Align roadmap themes, '
+            "tick Type hierarchy on Design card layout, and archive QA micro-interactions"
+        },
+    )
+    board = response.json()["board"]
+    assert board is not None, response.json()
+    cards = board["cards"]
+    assert [i["text"] for i in cards["card-1"]["checklist"]] == ["Write summary"], cards
+    assert all(i["done"] for i in cards["card-5"]["checklist"]), cards["card-5"]
+    assert cards["card-6"]["archived"] is True, cards["card-6"]

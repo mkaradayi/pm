@@ -1,5 +1,7 @@
 export type Priority = "low" | "medium" | "high";
 
+export type ChecklistItem = { id: string; text: string; done: boolean };
+
 export type Card = {
   id: string;
   title: string;
@@ -7,6 +9,9 @@ export type Card = {
   priority: Priority | null;
   dueDate: string | null; // YYYY-MM-DD
   labels: string[];
+  checklist: ChecklistItem[];
+  // Archived cards stay in their column but are hidden
+  archived: boolean;
 };
 
 export const PRIORITIES: Priority[] = ["high", "medium", "low"];
@@ -21,6 +26,8 @@ export const newCard = (id: string, title: string, details: string): Card => ({
   priority: null,
   dueDate: null,
   labels: [],
+  checklist: [],
+  archived: false,
 });
 
 // Today's local date as YYYY-MM-DD
@@ -215,9 +222,18 @@ export const matchesFilter = (
   return !filter.overdueOnly || (!isDone && isOverdue(card.dueDate, todayDate));
 };
 
-// Every label used on the board, sorted
+// Every label used on the board's active cards, sorted
 export const boardLabels = (board: BoardData) =>
-  [...new Set(Object.values(board.cards).flatMap((card) => card.labels))].sort();
+  [
+    ...new Set(
+      Object.values(board.cards)
+        .filter((card) => !card.archived)
+        .flatMap((card) => card.labels)
+    ),
+  ].sort();
+
+export const activeCardCount = (board: BoardData) =>
+  Object.values(board.cards).filter((card) => !card.archived).length;
 
 // "1 card", "2 cards"
 export const plural = (count: number, word: string) =>

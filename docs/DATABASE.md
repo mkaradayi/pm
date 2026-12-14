@@ -71,7 +71,7 @@ CREATE INDEX board_revisions_board_id ON board_revisions(board_id);
 ```
 
 - `columns` is ordered (display order); each column's `cardIds` is ordered (card order within the column).
-- `cards` maps card id to card. `priority` is `low`, `medium`, `high` or null; `dueDate` is `YYYY-MM-DD` or null; `labels` is a list of up to 10 strings (1-30 chars). These three were added in Part 13 and default to null / `[]` when missing, so older boards load unchanged (no migration).
+- `cards` maps card id to card. `priority` is `low`, `medium`, `high` or null; `dueDate` is `YYYY-MM-DD` or null; `labels` is a list of up to 10 strings (1-30 chars). These three were added in Part 13 and default to null / `[]` when missing, so older boards load unchanged (no migration). Part 18 added `checklist` (list of `{id, text, done}`, up to 50) and `archived` (bool; archived cards stay in their column's `cardIds` but are hidden and not counted), with defaults `[]` and false.
 - Columns are fixed: their ids and count never change; only `title` can be renamed.
 - Every id in a column's `cardIds` must exist in `cards`, and each card belongs to exactly one column.
 

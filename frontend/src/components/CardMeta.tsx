@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { CheckIcon } from "@/components/icons";
 import { formatDueDate, isOverdue, type Card } from "@/lib/kanban";
 
 const priorityClass = {
@@ -15,10 +16,12 @@ type CardMetaProps = {
 
 // Priority, due date and labels of a card; renders nothing when none are set
 export const CardMeta = ({ card, isDone = false }: CardMetaProps) => {
-  if (!card.priority && !card.dueDate && card.labels.length === 0) {
+  const total = card.checklist.length;
+  if (!card.priority && !card.dueDate && card.labels.length === 0 && total === 0) {
     return null;
   }
   const overdue = !isDone && isOverdue(card.dueDate);
+  const done = card.checklist.filter((item) => item.done).length;
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
@@ -44,6 +47,20 @@ export const CardMeta = ({ card, isDone = false }: CardMetaProps) => {
         >
           {overdue ? "Overdue " : "Due "}
           {formatDueDate(card.dueDate)}
+        </span>
+      )}
+      {total > 0 && (
+        <span
+          className={clsx(
+            "flex items-center gap-1 rounded-full px-2 py-0.5",
+            done === total
+              ? "bg-[var(--navy-dark)] text-white"
+              : "bg-[var(--surface)] text-[var(--navy-dark)]"
+          )}
+          title="Checklist"
+        >
+          <CheckIcon className="h-3 w-3" />
+          {done}/{total}
         </span>
       )}
       {card.labels.map((label) => (

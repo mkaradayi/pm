@@ -5,7 +5,7 @@ test("restores an earlier version from the history", async ({ page, username }) 
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.ok());
   await page
     .getByTestId("card-card-3")
-    .getByRole("button", { name: "Delete Prototype analytics view", exact: true })
+    .getByRole("button", { name: "Archive Prototype analytics view", exact: true })
     .click();
   await saved;
   await expect(page.getByTestId("card-card-3")).toHaveCount(0);

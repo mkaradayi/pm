@@ -197,4 +197,44 @@ def test_cards_saved_before_part_13_get_defaults(auth_client, board_url):
         "priority": None,
         "dueDate": None,
         "labels": [],
+        "checklist": [],
+        "archived": False,
     }
+
+
+def test_checklist_and_archive_round_trip(auth_client, board_url):
+    board = auth_client.get(board_url).json()
+    assert board["cards"]["card-5"]["checklist"][0] == {
+        "id": "item-1",
+        "text": "Spacing scale",
+        "done": True,
+    }
+    board["cards"]["card-1"]["archived"] = True
+    board["cards"]["card-1"]["checklist"] = [
+        {"id": "a", "text": " Step ", "done": False}
+    ]
+    saved = auth_client.put(board_url, json=board).json()
+    assert saved["cards"]["card-1"]["checklist"][0]["text"] == "Step"
+    assert auth_client.get(board_url).json()["cards"]["card-1"]["archived"] is True
+
+
+@pytest.mark.parametrize(
+    "checklist",
+    [
+        [{"id": "a", "text": "", "done": False}],
+        [{"id": "a", "text": "x" * 201, "done": False}],
+        [{"id": str(i), "text": "x", "done": False} for i in range(51)],
+    ],
+)
+def test_invalid_checklist_rejected(auth_client, board_url, checklist):
+    board = auth_client.get(board_url).json()
+    board["cards"]["card-1"]["checklist"] = checklist
+    assert auth_client.put(board_url, json=board).status_code == 422
+
+
+def test_archived_cards_are_not_counted(auth_client, board_url):
+    board = auth_client.get(board_url).json()
+    board["cards"]["card-1"]["archived"] = True
+    auth_client.put(board_url, json=board)
+    assert auth_client.get("/api/boards").json()[0]["cardCount"] == 7
+    assert auth_client.get(f"{board_url}/revisions").json()[0]["cardCount"] == 7

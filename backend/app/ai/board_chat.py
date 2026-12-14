@@ -13,16 +13,16 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.ai import openrouter
-from app.models import BoardData, Card, Column, Priority
+from app.models import BoardData, Card, ChecklistItem, Column, Priority
 
 logger = logging.getLogger("uvicorn.error")
 
 SYSTEM_PROMPT = """You are an assistant inside a Kanban project management app.
-You help the user manage their board: create, edit, move and delete cards, and rename columns.
+You help the user manage their board: create, edit, move, archive and delete cards, manage card checklists, and rename columns.
 
 The board is JSON with:
 - columns: ordered list of {id, title, cardIds}; cardIds is the top-to-bottom order of cards in that column
-- cards: list of {id, title, details, priority, dueDate, labels}; priority is low, medium, high or null; dueDate is YYYY-MM-DD or null
+- cards: list of {id, title, details, priority, dueDate, labels, checklist, archived}; priority is low, medium, high or null; dueDate is YYYY-MM-DD or null; checklist is a list of {id, text, done}; archived cards are hidden from the user, so ignore them unless asked about the archive
 
 To change the board, return a list of operations in "operations", applied in order.
 Every operation has all fields; set the ones an operation does not use to null.
@@ -30,7 +30,10 @@ Every operation has all fields; set the ones an operation does not use to null.
 - edit_card: card_id, and any of title, details, priority, due_date, labels (null keeps the current value).
   To clear: priority "none", due_date "" (empty string), labels [] (empty list)
 - move_card: card_id, column_id (target column), position
-- delete_card: card_id
+- archive_card: card_id. Use this when the user asks to archive, remove or delete a card
+- delete_card: card_id. Deletes permanently; only when the user asks for that
+- add_checklist_item: card_id, title (the item text)
+- set_checklist_item: card_id, item_id, done (true or false)
 - rename_column: column_id, title
 position is the 0-based index in the target column; null means the end of the column.
 due_date is YYYY-MM-DD. Labels are short lowercase words; reuse labels that already exist on the board.
@@ -49,7 +52,14 @@ REJECTED_NOTE = "\n\n(The board change could not be applied.)"
 
 class Operation(BaseModel):
     type: Literal[
-        "create_card", "edit_card", "move_card", "delete_card", "rename_column"
+        "create_card",
+        "edit_card",
+        "move_card",
+        "archive_card",
+        "delete_card",
+        "rename_column",
+        "add_checklist_item",
+        "set_checklist_item",
     ]
     card_id: str | None
     column_id: str | None
@@ -59,6 +69,8 @@ class Operation(BaseModel):
     priority: Literal["low", "medium", "high", "none"] | None
     due_date: str | None
     labels: list[str] | None
+    item_id: str | None
+    done: bool | None
 
 
 class AIResponse(BaseModel):
@@ -151,6 +163,29 @@ def apply_operations(board: BoardData, operations: list[Operation]) -> BoardData
             case "move_card":
                 column_of(op.card_id).cardIds.remove(op.card_id)
                 insert(target(op.column_id), op.card_id, op.position)
+            case "archive_card":
+                column_of(op.card_id)
+                board.cards[op.card_id].archived = True
+            case "add_checklist_item":
+                column_of(op.card_id)
+                board.cards[op.card_id].checklist.append(
+                    ChecklistItem(
+                        id=f"item-{secrets.token_hex(4)}", text=title(op.title)
+                    )
+                )
+            case "set_checklist_item":
+                column_of(op.card_id)
+                item = next(
+                    (
+                        i
+                        for i in board.cards[op.card_id].checklist
+                        if i.id == op.item_id
+                    ),
+                    None,
+                )
+                if item is None or op.done is None:
+                    raise InvalidOperation(f"unknown checklist item {op.item_id!r}")
+                item.done = op.done
             case "delete_card":
                 column_of(op.card_id).cardIds.remove(op.card_id)
                 del board.cards[op.card_id]

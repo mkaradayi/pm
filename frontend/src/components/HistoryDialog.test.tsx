@@ -18,7 +18,7 @@ const openHistory = async () => {
 };
 
 const deleteFirstCard = async (savedBoards: () => unknown[]) => {
-  await userEvent.click(screen.getByRole("button", { name: "Delete Align roadmap themes" }));
+  await userEvent.click(screen.getByRole("button", { name: "Archive Align roadmap themes" }));
   await waitFor(() => expect(savedBoards()).toHaveLength(1));
 };
 

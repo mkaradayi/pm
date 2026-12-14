@@ -91,3 +91,13 @@ def test_only_own_boards(auth_client, board_url):
     overview = auth_client.get("/api/overview").json()
     assert [b["name"] for b in overview["boards"]] == ["My Board"]
     assert board_url not in [f"/api/boards/{b['id']}" for b in overview["boards"]]
+
+
+def test_archived_cards_are_left_out(auth_client, board_url):
+    set_card(auth_client, board_url, "card-6", archived=True)
+    set_card(auth_client, board_url, "card-1", archived=True)
+    overview = auth_client.get("/api/overview").json()
+    board = overview["boards"][0]
+    assert board["cardCount"] == 6
+    assert [c["cardCount"] for c in board["columns"]] == [1, 1, 2, 0, 2]
+    assert [c["cardId"] for c in overview["dueCards"]] == ["card-3"]

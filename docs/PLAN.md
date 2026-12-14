@@ -271,9 +271,20 @@ Implementation notes:
 
 ## Part 18: Checklists and card archive
 
-- [ ] Cards gain a checklist (`checklist: [{id, text, done}]`) edited in the card dialog, with "done/total" on the card; AI operations can add and tick items
-- [ ] Cards can be archived instead of deleted (`archived` flag; archived cards are hidden from columns, filters and the overview); an "Archived" view restores or permanently deletes them
-- [ ] Tests across backend, unit, e2e and live AI
+- [x] Cards gain `checklist` (up to 50 `{id, text, done}`, text 1-200 chars) and `archived` (default false); older boards get the defaults, no migration. The seed card "Design card layout" has a 2-item checklist
+- [x] Card dialog: checklist editor (tick, remove, add with Enter or the + button; Enter does not save the card); cards show a "done/total" chip
+- [x] Archive replaces delete on cards: archived cards stay in their column's `cardIds` (restoring returns them to their place) but are hidden from columns, counts, filters, label options, board summaries, revisions' card counts and the overview
+- [x] "Archived (n)" in the board header opens a dialog that restores cards or deletes them permanently (with confirmation)
+- [x] AI operations `archive_card` (used for "archive", "remove" or "delete"), `add_checklist_item`, `set_checklist_item`; `delete_card` only when asked to delete permanently
+- [x] Backend tests: fields and validation, archived cards left out of counts and the overview, AI operations and invalid ones; live test adds and ticks checklist items and archives a card (3 of 3 runs)
+- [x] Unit tests: archive dialog (empty, list in board order, restore in place, delete/confirm, filters and counts), checklist editor and chip
+- [x] E2E: archive, restore and permanent delete across reloads; checklist edit across reload
+
+Success criteria: cards have checklists, and archiving replaces one-click deletion; all tests pass.
+
+Implementation notes:
+- The column count has `aria-label="Card count"`: while filtered it reads like a checklist chip ("1/2").
+- Playwright's `getByLabel` matches substrings ("Type hierarchy" also matches "Remove Type hierarchy"), so checklist items are matched with `exact: true`.
 
 ## Roadmap (after Part 18)
 

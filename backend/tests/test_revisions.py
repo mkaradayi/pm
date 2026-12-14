@@ -6,10 +6,11 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.ai import openrouter
-from app.ai.board_chat import AIResponse, Operation
+from app.ai.board_chat import AIResponse
 from app.main import app
 from app.seed import DEFAULT_BOARD
 from tests.conftest import register
+from tests.test_chat import op
 
 
 @pytest.fixture
@@ -131,19 +132,7 @@ def test_ai_change_can_be_undone(auth_client, board_url, monkeypatch):
         "ask_structured",
         lambda messages, response_format: AIResponse(
             reply="Deleted",
-            operations=[
-                Operation(
-                    type="delete_card",
-                    card_id="card-1",
-                    column_id=None,
-                    title=None,
-                    details=None,
-                    position=None,
-                    priority=None,
-                    due_date=None,
-                    labels=None,
-                )
-            ],
+            operations=[op("delete_card", card_id="card-1")],
         ),
     )
     response = auth_client.post(f"{board_url}/chat", json={"message": "delete"}).json()

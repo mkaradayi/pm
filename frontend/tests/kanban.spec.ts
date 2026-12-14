@@ -79,18 +79,58 @@ test("a new user's board matches the frontend sample board", async ({ page }) =>
   expect(data).toEqual(sampleBoard);
 });
 
-test("deletes a card and keeps it deleted after reload", async ({ page }) => {
-  const saved = waitForSave(page);
-  await page
+test("archives, restores and permanently deletes a card", async ({ page }) => {
+  const archiveButton = page
     .getByTestId("card-card-3")
-    .getByRole("button", { name: /delete prototype analytics view/i })
-    .click();
-  await expect(page.getByTestId("card-card-3")).toHaveCount(0);
-
+    .getByRole("button", { name: "Archive Prototype analytics view", exact: true });
+  let saved = waitForSave(page);
+  await archiveButton.click();
   await saved;
   await page.reload();
   await expect(page.getByTestId("card-card-1")).toBeVisible();
   await expect(page.getByTestId("card-card-3")).toHaveCount(0);
+
+  // Restore from the archive
+  await page.getByRole("button", { name: "Archived (1)" }).click();
+  const dialog = page.getByRole("dialog", { name: "Archived cards" });
+  await expect(dialog).toContainText("Discovery");
+  saved = waitForSave(page);
+  await dialog.getByRole("button", { name: "Restore Prototype analytics view" }).click();
+  await saved;
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("column-col-discovery").getByTestId("card-card-3")).toBeVisible();
+
+  // Archive again, then delete permanently
+  await archiveButton.click();
+  await page.getByRole("button", { name: "Archived (1)" }).click();
+  page.once("dialog", (confirm) => confirm.accept());
+  saved = waitForSave(page);
+  await dialog
+    .getByRole("button", { name: "Delete Prototype analytics view permanently" })
+    .click();
+  await saved;
+  await expect(dialog).toContainText("No archived cards.");
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Archived (0)" })).toBeVisible();
+  await expect(page.getByTestId("card-card-3")).toHaveCount(0);
+});
+
+test("edits a checklist and keeps it after reload", async ({ page }) => {
+  const card = page.getByTestId("card-card-5");
+  await expect(card.getByTitle("Checklist")).toHaveText("1/2");
+  await card.getByRole("button", { name: "Edit Design card layout", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await dialog.getByLabel("Type hierarchy", { exact: true }).check();
+  await dialog.getByLabel("New checklist item").fill("Icon set");
+  await dialog.getByLabel("New checklist item").press("Enter");
+  await expect(dialog).toBeVisible(); // Enter added the item, not saved the card
+  const saved = waitForSave(page);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await saved;
+
+  await page.reload();
+  await expect(page.getByTestId("card-card-5").getByTitle("Checklist")).toHaveText("2/3");
 });
 
 test("moves a card between columns and keeps it after reload", async ({ page }) => {

@@ -11,15 +11,17 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { ArchivedDialog } from "@/components/ArchivedDialog";
 import { CardDialog } from "@/components/CardDialog";
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { HistoryDialog } from "@/components/HistoryDialog";
 import { FilterBar } from "@/components/FilterBar";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { CloseIcon, HistoryIcon, SparklesIcon } from "@/components/icons";
+import { ArchiveIcon, CloseIcon, HistoryIcon, SparklesIcon } from "@/components/icons";
 import { BoardChangedError, getBoard, restoreRevision, saveBoard } from "@/lib/api";
 import {
+  activeCardCount,
   boardLabels,
   createId,
   DONE_COLUMN_ID,
@@ -45,6 +47,7 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   // The revision that undoes the AI's last change, until the board is edited by hand
   const [undoRevisionId, setUndoRevisionId] = useState<number | null>(null);
   // Shown after a save was rejected because the board changed elsewhere
@@ -148,30 +151,44 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
     update({ ...board, cards: { ...board.cards, [card.id]: card } });
   };
 
-  const handleDeleteCard = (columnId: string, cardId: string) => {
+  const setArchived = (cardId: string, archived: boolean) => {
+    update({
+      ...board,
+      cards: { ...board.cards, [cardId]: { ...board.cards[cardId], archived } },
+    });
+  };
+
+  // Permanent; only offered for archived cards
+  const handleDeleteCard = (cardId: string) => {
     update({
       cards: Object.fromEntries(
         Object.entries(board.cards).filter(([id]) => id !== cardId)
       ),
-      columns: board.columns.map((column) =>
-        column.id === columnId
-          ? { ...column, cardIds: column.cardIds.filter((id) => id !== cardId) }
-          : column
-      ),
+      columns: board.columns.map((column) => ({
+        ...column,
+        cardIds: column.cardIds.filter((id) => id !== cardId),
+      })),
     });
   };
 
   const activeCard = activeCardId ? board.cards[activeCardId] : null;
   // The AI may delete the card while its dialog is open
   const openCard = openCardId ? board.cards[openCardId] : undefined;
-  const cardCount = Object.keys(board.cards).length;
+  const cardCount = activeCardCount(board);
+  const archivedCount = Object.keys(board.cards).length - cardCount;
   const isFiltered = isFilterActive(filter);
+  const activeCards = Object.fromEntries(
+    board.columns.map((column) => [
+      column.id,
+      column.cardIds.map((cardId) => board.cards[cardId]).filter((card) => !card.archived),
+    ])
+  );
   const visibleCards = Object.fromEntries(
     board.columns.map((column) => [
       column.id,
-      column.cardIds
-        .map((cardId) => board.cards[cardId])
-        .filter((card) => matchesFilter(card, filter, column.id === DONE_COLUMN_ID)),
+      activeCards[column.id].filter((card) =>
+        matchesFilter(card, filter, column.id === DONE_COLUMN_ID)
+      ),
     ])
   );
   const visibleCount = Object.values(visibleCards).flat().length;
@@ -202,6 +219,14 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
             >
               <HistoryIcon className="h-4 w-4" />
               History
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsArchiveOpen(true)}
+              className="flex items-center gap-2 rounded-full border border-[var(--stroke-strong)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
+            >
+              <ArchiveIcon className="h-4 w-4" />
+              Archived ({archivedCount})
             </button>
             {!isChatOpen && (
               <button
@@ -247,10 +272,10 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
                 key={column.id}
                 column={column}
                 cards={visibleCards[column.id]}
-                totalCount={column.cardIds.length}
+                totalCount={activeCards[column.id].length}
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
-                onDeleteCard={handleDeleteCard}
+                onArchiveCard={(cardId) => setArchived(cardId, true)}
                 onOpenCard={setOpenCardId}
               />
             ))}
@@ -270,6 +295,15 @@ export const KanbanBoard = ({ boardId, name }: KanbanBoardProps) => {
           card={openCard}
           onSave={handleSaveCard}
           onClose={() => setOpenCardId(null)}
+        />
+      )}
+
+      {isArchiveOpen && (
+        <ArchivedDialog
+          board={board}
+          onRestore={(cardId) => setArchived(cardId, false)}
+          onDelete={handleDeleteCard}
+          onClose={() => setIsArchiveOpen(false)}
         />
       )}
 

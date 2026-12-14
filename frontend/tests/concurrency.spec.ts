@@ -16,11 +16,11 @@ test("a stale tab reloads instead of overwriting another tab", async ({
   await page.getByTestId("column-col-done").getByLabel("Column title").fill("Shipped");
   await saved;
 
-  // Tab two, still on the old version, deletes a card: rejected and reloaded
+  // Tab two, still on the old version, archives a card: rejected and reloaded
   const rejected = other.waitForResponse((r) => r.request().method() === "PUT");
   await other
     .getByTestId("card-card-1")
-    .getByRole("button", { name: "Delete Align roadmap themes", exact: true })
+    .getByRole("button", { name: "Archive Align roadmap themes", exact: true })
     .click();
   expect((await rejected).status()).toBe(412);
   await expect(other.getByRole("status", { name: "Board reloaded" })).toBeVisible();
@@ -33,7 +33,7 @@ test("a stale tab reloads instead of overwriting another tab", async ({
   const savedAgain = other.waitForResponse((r) => r.request().method() === "PUT" && r.ok());
   await other
     .getByTestId("card-card-1")
-    .getByRole("button", { name: "Delete Align roadmap themes", exact: true })
+    .getByRole("button", { name: "Archive Align roadmap themes", exact: true })
     .click();
   await savedAgain;
 

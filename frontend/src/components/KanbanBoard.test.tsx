@@ -34,7 +34,7 @@ describe("KanbanBoard", () => {
   it("saves to its own board", async () => {
     const { callsTo } = await renderBoard();
     await userEvent.click(
-      screen.getByRole("button", { name: /delete align roadmap themes/i })
+      screen.getByRole("button", { name: /archive align roadmap themes/i })
     );
     await waitFor(() => expect(callsTo(/^\/api\/boards\/1$/, "PUT")).toHaveLength(1));
   });
@@ -67,16 +67,19 @@ describe("KanbanBoard", () => {
     expect(saved.cards[newId]).toMatchObject({ title: "New card", details: "Notes" });
   });
 
-  it("deletes a card and saves it", async () => {
+  it("archives a card and saves it", async () => {
     const { savedBoards } = await renderBoard();
     await userEvent.click(
-      screen.getByRole("button", { name: /delete align roadmap themes/i })
+      screen.getByRole("button", { name: /archive align roadmap themes/i })
     );
 
     expect(screen.queryByText("Align roadmap themes")).not.toBeInTheDocument();
     const saved = await lastSaved(savedBoards);
-    expect(saved.cards["card-1"]).toBeUndefined();
-    expect(saved.columns[0].cardIds).toEqual(["card-2"]);
+    // Archived cards stay on the board, hidden
+    expect(saved.cards["card-1"].archived).toBe(true);
+    expect(saved.columns[0].cardIds).toEqual(["card-1", "card-2"]);
+    expect(screen.getByText("7 cards across 5 columns")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archived (1)" })).toBeInTheDocument();
   });
 
   it("edits a card in the dialog and saves it", async () => {
@@ -117,6 +120,8 @@ describe("KanbanBoard", () => {
       priority: "low",
       dueDate: "2999-04-01",
       labels: ["ops", "web"],
+      checklist: [],
+      archived: false,
     });
   });
 
@@ -134,6 +139,8 @@ describe("KanbanBoard", () => {
       priority: null,
       dueDate: null,
       labels: [],
+      checklist: [],
+      archived: false,
     });
   });
 
@@ -181,6 +188,8 @@ describe("KanbanBoard", () => {
       priority: null,
       dueDate: null,
       labels: [],
+      checklist: [],
+      archived: false,
     });
   });
 
@@ -195,7 +204,7 @@ describe("KanbanBoard", () => {
       expect(screen.getByText("2 of 8 cards match")).toBeInTheDocument();
       // Columns show matching / total counts and an empty state
       const progress = screen.getByTestId("column-col-progress");
-      expect(within(progress).getByText("1/2")).toBeInTheDocument();
+      expect(within(progress).getByLabelText("Card count")).toHaveTextContent("1/2");
       expect(
         within(screen.getByTestId("column-col-done")).getByText(/no matching cards/i)
       ).toBeInTheDocument();
@@ -244,11 +253,12 @@ describe("KanbanBoard", () => {
       const { savedBoards } = await renderBoard();
       await userEvent.type(screen.getByLabelText("Search cards"), "roadmap");
       await userEvent.click(
-        screen.getByRole("button", { name: "Delete Align roadmap themes" })
+        screen.getByRole("button", { name: "Archive Align roadmap themes" })
       );
       const saved = await lastSaved(savedBoards);
-      expect(Object.keys(saved.cards)).toHaveLength(7);
-      expect(saved.columns[0].cardIds).toEqual(["card-2"]);
+      expect(Object.keys(saved.cards)).toHaveLength(8);
+      expect(saved.cards["card-1"].archived).toBe(true);
+      expect(saved.cards["card-2"].archived).toBe(false);
     });
   });
 });

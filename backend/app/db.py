@@ -270,7 +270,7 @@ def to_summary(row: sqlite3.Row) -> BoardSummary:
     return BoardSummary(
         id=row["id"],
         name=row["name"],
-        cardCount=len(data.cards),
+        cardCount=sum(not card.archived for card in data.cards.values()),
         updatedAt=row["updated_at"],
     )
 
@@ -371,7 +371,10 @@ def list_revisions(user_id: int, board_id: int) -> list[RevisionSummary]:
             id=row["id"],
             source=row["source"],
             createdAt=row["created_at"],
-            cardCount=len(BoardData.model_validate_json(row["data"]).cards),
+            cardCount=sum(
+                not card.archived
+                for card in BoardData.model_validate_json(row["data"]).cards.values()
+            ),
         )
         for row in rows
     ]

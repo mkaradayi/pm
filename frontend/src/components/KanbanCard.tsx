@@ -3,16 +3,16 @@ import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import type { Card } from "@/lib/kanban";
 import { CardMeta } from "@/components/CardMeta";
-import { PencilIcon, TrashIcon } from "@/components/icons";
+import { ArchiveIcon, PencilIcon } from "@/components/icons";
 
 type KanbanCardProps = {
   card: Card;
   isDone: boolean;
-  onDelete: (cardId: string) => void;
+  onArchive: (cardId: string) => void;
   onOpen: (cardId: string) => void;
 };
 
-export const KanbanCard = ({ card, isDone, onDelete, onOpen }: KanbanCardProps) => {
+export const KanbanCard = ({ card, isDone, onArchive, onOpen }: KanbanCardProps) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
 
@@ -56,12 +56,12 @@ export const KanbanCard = ({ card, isDone, onDelete, onOpen }: KanbanCardProps) 
         </button>
         <button
           type="button"
-          onClick={() => onDelete(card.id)}
+          onClick={() => onArchive(card.id)}
           className="rounded-md p-1.5 text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--secondary-purple)]"
-          aria-label={`Delete ${card.title}`}
-          title="Delete"
+          aria-label={`Archive ${card.title}`}
+          title="Archive"
         >
-          <TrashIcon className="h-3.5 w-3.5" />
+          <ArchiveIcon className="h-3.5 w-3.5" />
         </button>
       </div>
     </article>

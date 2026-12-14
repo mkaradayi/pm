@@ -49,6 +49,10 @@ DEFAULT_BOARD = BoardData.model_validate(
                 "id": "card-5",
                 "title": "Design card layout",
                 "details": "Add hierarchy and spacing for scanning dense lists.",
+                "checklist": [
+                    {"id": "item-1", "text": "Spacing scale", "done": True},
+                    {"id": "item-2", "text": "Type hierarchy", "done": False},
+                ],
                 "priority": "medium",
                 "labels": ["design"],
             },
