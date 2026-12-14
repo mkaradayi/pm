@@ -32,3 +32,14 @@ def test_chat_adds_card(auth_client):
     assert any(
         board["cards"][card_id]["title"] == "Test" for card_id in backlog["cardIds"]
     )
+
+
+def test_chat_moves_card(auth_client):
+    response = auth_client.post(
+        "/api/chat",
+        json={"message": "Move the card Align roadmap themes to Review"},
+    )
+    board = response.json()["board"]
+    assert board is not None, response.json()
+    review = next(column for column in board["columns"] if column["id"] == "col-review")
+    assert "card-1" in review["cardIds"]

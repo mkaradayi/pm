@@ -128,6 +128,7 @@ Success criteria: the live test passes inside the container and Structured Outpu
 - [x] Return `{reply, board}` to the client (`board` is the saved board, or null)
 - [x] Unit tests (AI mocked): reply only leaves the board untouched; reply with board saves it; an invalid board from the AI is not saved and the reply is still returned; history is passed through; 401 without a session
 - [x] Live test (skipped without a key): "Add a card called Test to Backlog" results in the board containing that card
+- Change after Part 10: the AI now returns a list of operations (`create_card`, `edit_card`, `move_card`, `delete_card`, `rename_column`) instead of the whole board, and the backend applies them. Rewriting the whole board failed often (about half of live move requests): the model replaced unchanged cards with "..." or garbled ids, so the validated board was rejected. Live test added: moving a card.
 
 Success criteria: the AI can create, edit and move one or more cards through chat, and all tests pass.
 
